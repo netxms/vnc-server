@@ -673,7 +673,7 @@ bool LayeredWindows::create_border_window(RECT rect)
     wndClass.lpszClassName = NXVNC_BORDERSCREEN_CLASS;
 
     RegisterClassEx(&wndClass);
-    hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, NXVNC_BORDERSCREEN_CLASS, NXVNC_BORDERSCREEN_CLASS,
+    hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, NXVNC_BORDERSCREEN_CLASS, NXVNC_BORDERSCREEN_CLASS,
         WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
         CW_USEDEFAULT, CW_USEDEFAULT, rect.right - rect.left, rect.bottom - rect.top, NULL, NULL, hInst, NULL);
     typedef DWORD(WINAPI* PSLWA)(HWND, DWORD, BYTE, DWORD);
@@ -696,11 +696,11 @@ bool LayeredWindows::create_border_window(RECT rect)
 
     if (pSetLayeredWindowAttributes != NULL) {
 #ifndef _X64
-        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST);
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
 #else
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST);
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
 #endif
-        ShowWindow(hwnd, SW_SHOWNORMAL);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
     }
     if (pSetLayeredWindowAttributes != NULL)
         pSetLayeredWindowAttributes(hwnd, RGB(255, 255, 255), 0, LWA_COLORKEY);
