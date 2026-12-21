@@ -11,7 +11,7 @@
 ;   ISCC.exe /DSign "/Ssigntool=signtool.exe sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $f" installer\nxvnc.iss
 ;
 ; Silent install. Omit /setpasswd for no password on a clean install.
-;   nxvnc-<version>-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /setpasswd=secret
+;   nxVNC-<version>-x64-setup.exe /VERYSILENT /SUPPRESSMSGBOXES /setpasswd=secret
 ; The password is 1-8 printable ASCII characters (the VNC limit), without " or
 ; a trailing \, and cannot begin with -.
 ; It is visible in the process list and in deployment logs while setup runs.
@@ -35,7 +35,7 @@
 #define Minor
 #define Rev
 #define Build
-#define MyFileVersion GetVersionComponents(BinDir + "\nxvnc.exe", Major, Minor, Rev, Build)
+#define MyFileVersion GetVersionComponents(BinDir + "\nxVNC.exe", Major, Minor, Rev, Build)
 #define MyAppVersion Str(Major) + "." + Str(Minor) + "." + Str(Rev)
 #define ServiceName "nxvnc"
 #define FirewallRule MyAppName
@@ -65,11 +65,11 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=6.2
 OutputDir=setupfile
-OutputBaseFilename=nxvnc-{#MyAppVersion}-x64-setup
+OutputBaseFilename=nxVNC-{#MyAppVersion}-x64-setup
 Compression=lzma2/ultra
 SolidCompression=yes
 CloseApplications=no
-UninstallDisplayIcon={app}\nxvnc.exe
+UninstallDisplayIcon={app}\nxVNC.exe
 #ifdef Sign
 SignTool=signtool
 #endif
@@ -78,18 +78,18 @@ SignTool=signtool
 Source: "{#BundleDir}\nxvnc.ini"; DestDir: "{#ConfigDir}"; Flags: onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist
 Source: "{#BundleDir}\logo.png"; DestDir: "{#ConfigDir}"; Flags: onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist
 Source: "{#BundleDir}\blank.txt"; DestDir: "{#ConfigDir}"; Flags: onlyifdoesntexist uninsneveruninstall skipifsourcedoesntexist
-Source: "{#BinDir}\nxvnc-settings.exe"; DestDir: "{app}"; Flags: ignoreversion {#SignFlag}
-Source: "{#BinDir}\nxvnc.exe"; DestDir: "{app}"; Flags: ignoreversion {#SignFlag}; AfterInstall: SetRequestedPassword
+Source: "{#BinDir}\nxVNC-settings.exe"; DestDir: "{app}"; Flags: ignoreversion {#SignFlag}
+Source: "{#BinDir}\nxVNC.exe"; DestDir: "{app}"; Flags: ignoreversion {#SignFlag}; AfterInstall: SetRequestedPassword
 
 [Icons]
-Name: "{autoprograms}\NetXMS VNC Server Settings"; Filename: "{app}\nxvnc-settings.exe"
+Name: "{autoprograms}\NetXMS VNC Server Settings"; Filename: "{app}\nxVNC-settings.exe"
 
 [Run]
-Filename: "{app}\nxvnc.exe"; Parameters: "-softwarecad"; Flags: runhidden; StatusMsg: "Enabling software Ctrl+Alt+Del..."
+Filename: "{app}\nxVNC.exe"; Parameters: "-softwarecad"; Flags: runhidden; StatusMsg: "Enabling software Ctrl+Alt+Del..."
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#FirewallRule}"" dir=in action=allow program=""{app}\nxvnc.exe"" protocol=TCP profile={#FirewallProfile} remoteip={#FirewallRemoteIP} enable=yes"; Flags: runhidden; StatusMsg: "Adding firewall rule..."
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""{#FirewallRule}"" dir=in action=allow program=""{app}\nxVNC.exe"" protocol=TCP profile={#FirewallProfile} remoteip={#FirewallRemoteIP} enable=yes"; Flags: runhidden; StatusMsg: "Adding firewall rule..."
 Filename: "{sys}\sc.exe"; Parameters: "config {#ServiceName} start= auto"; Flags: runhidden; Check: PasswordNotRequested
-Filename: "{app}\nxvnc.exe"; Parameters: "-install"; Flags: runhidden; StatusMsg: "Installing and starting service..."; Check: CanInstallService
+Filename: "{app}\nxVNC.exe"; Parameters: "-install"; Flags: runhidden; StatusMsg: "Installing and starting service..."; Check: CanInstallService
 
 [UninstallRun]
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall delete rule name=""{#FirewallRule}"""; Flags: runhidden; RunOnceId: "DeleteFirewallRule"
@@ -225,7 +225,7 @@ var
   RequestedPassword: String;
   DisabledExistingService, PasswordSetupSucceeded: Boolean;
 
-// Stop the service and the nxvnc.exe processes from this install. Remove mode
+// Stop the service and the nxVNC.exe processes from this install. Remove mode
 // also deletes the service and waits for it to disappear.
 function ControlServer(const Mode: String): Integer;
 var
@@ -246,7 +246,7 @@ begin
     '    if ($Mode -eq "remove") { & "$env:SystemRoot\System32\sc.exe" delete "{#ServiceName}" | Out-Null }' + #13#10 +
     '  }' + #13#10 +
     '  for ($i = 0; $i -lt 150; $i++) {' + #13#10 +
-    '    $procs = @(Get-CimInstance Win32_Process -Filter "Name=''nxvnc.exe''" | Where-Object { $_.ExecutablePath -eq $Exe })' + #13#10 +
+    '    $procs = @(Get-CimInstance Win32_Process -Filter "Name=''nxVNC.exe''" | Where-Object { $_.ExecutablePath -eq $Exe })' + #13#10 +
     '    $svcLeft = ($Mode -eq "remove") -and (Get-CimInstance Win32_Service -Filter $filter)' + #13#10 +
     '    if ($procs.Count -eq 0 -and -not $svcLeft) { exit 0 }' + #13#10 +
     '    $procs | Invoke-CimMethod -MethodName Terminate | Out-Null' + #13#10 +
@@ -255,7 +255,7 @@ begin
     '  exit 1' + #13#10 +
     '} catch { exit 1 }' + #13#10;
   Params := '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File ' + AddQuotes(ScriptFile) +
-    ' -Exe ' + AddQuotes(ExpandConstant('{app}\nxvnc.exe')) + ' -Mode ' + Mode;
+    ' -Exe ' + AddQuotes(ExpandConstant('{app}\nxVNC.exe')) + ' -Mode ' + Mode;
   if not SaveStringToFile(ScriptFile, Script, False) or
      not Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'), Params, '', SW_HIDE, ewWaitUntilTerminated, Result) then
     Result := 1;
@@ -335,7 +335,7 @@ begin
 
   // The bundled INI is already in place. Log errors without the command line.
   Failure := '';
-  if not Exec(ExpandConstant('{app}\nxvnc.exe'), '-setpasswd ' + AddQuotes(RequestedPassword),
+  if not Exec(ExpandConstant('{app}\nxVNC.exe'), '-setpasswd ' + AddQuotes(RequestedPassword),
     '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> ServerOK) then
     Failure := 'Could not write the requested password.'
   else if DisabledExistingService then

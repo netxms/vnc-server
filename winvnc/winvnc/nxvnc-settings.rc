@@ -1,4 +1,4 @@
-// Resources of nxvnc-settings.exe.
+// Resources of nxVNC-settings.exe.
 
 #include "resource.h"
 #include "afxres.h"
@@ -194,6 +194,19 @@ BEGIN
     GROUPBOX        "Logging",IDC_STATIC,7,8,344,44
 END
 
+IDD_FORM_About DIALOGEX 0, 0, 361, 211
+STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_CAPTION
+CAPTION "About"
+FONT 8, "MS Shell Dlg", 400, 0, 0x1
+BEGIN
+    ICON            IDI_WINVNC,IDC_STATIC,14,14,20,20
+    LTEXT           "NetXMS VNC Server",IDC_STATIC,44,14,300,8
+    LTEXT           "Version " APS_FULLVERSION_STR,IDC_STATIC,44,26,300,8
+    LTEXT           "Copyright \251 " STRINGIZE(APS_DATEYEAR) " Raden Solutions",IDC_STATIC,44,44,300,8
+    LTEXT           "Based on UltraVNC. Distributed under the GNU General Public License version 3 or later.",IDC_STATIC,44,56,300,16
+    LTEXT           "https://github.com/netxms/vnc-server",IDC_STATIC,44,78,300,8
+END
+
 IDD_CHANGE_PASSWORD DIALOGEX 0, 0, 182, 105
 STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_CAPTION | WS_SYSMENU
 CAPTION "NetXMS VNC Server - Change Password"
@@ -238,11 +251,13 @@ BEGIN
     BEGIN
         BLOCK "000004b0"
         BEGIN
+            VALUE "Comments", "Based on UltraVNC"
             VALUE "CompanyName", "Raden Solutions"
             VALUE "FileDescription", "NetXMS VNC Server Settings"
             VALUE "FileVersion", APS_FULLVERSION_STR
-            VALUE "InternalName", "nxvnc-settings"
-            VALUE "OriginalFilename", "nxvnc-settings.exe"
+            VALUE "InternalName", "nxVNC-settings"
+            VALUE "LegalCopyright", "Copyright \251 " STRINGIZE(APS_DATEYEAR) " Raden Solutions"
+            VALUE "OriginalFilename", "nxVNC-settings.exe"
             VALUE "ProductName", "NetXMS VNC Server"
             VALUE "ProductVersion", APS_FULLVERSION_STR
         END

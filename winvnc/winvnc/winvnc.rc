@@ -188,7 +188,7 @@ BEGIN
     ID_WINVNC_ERROR         "NetXMS VNC Server - Error"
     ID_WINVNC_USAGE         "NetXMS VNC Server Usage"
     ID_WINVNC_WARNIN        "NetXMS VNC Server - Warning"
-    ID_WVNC                 "nxvnc"
+    ID_WVNC                 "nxVNC"
     IDS_WINDOWS_XP_SPECIAL_BUILD "Windows XP requires special build"
 END
 
@@ -198,7 +198,7 @@ BEGIN
     ID_AUTOACCEPT_U         "AutoAccept: %u"
     ID_AUTOREJECT_U         "AutoReject: %u"
     ID_CADERROR             "Ctrl-alt-del require service, no permission"
-    ID_CADERRORFILE         "The file cad.exe was not found in the same folder as nxvnc.exe"
+    ID_CADERRORFILE         "The file cad.exe was not found in the same folder as nxVNC.exe"
     ID_CADPERMISSION        "Permission denied on cad.exe, NetXMS VNC Server must be installed in ""program files"" else special cad permission is refused."
     ID_CANNOT_EDIT_DEFAULT_PREFS 
                             "You do not have sufficient privileges to edit the default local NetXMS VNC Server settings."

@@ -34,7 +34,7 @@ extern char configFile[MAX_PATH];
 static const int ApplyButton = 0x3021;
 
 static const WORD PageTemplates[] = { IDD_FORM_AUTHENTICATION, IDD_FORM_Incoming, IDD_FORM_input,
-	IDD_FORM_Misc, IDD_FORM_Blank, IDD_FORM_Notifications, IDD_FORM_Rules, IDD_FORM_Log };
+	IDD_FORM_Misc, IDD_FORM_Blank, IDD_FORM_Notifications, IDD_FORM_Rules, IDD_FORM_Log, IDD_FORM_About };
 static const int PageCount = _countof(PageTemplates);
 static const int RestartCheckbox = 100;
 

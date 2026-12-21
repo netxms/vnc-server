@@ -214,6 +214,7 @@
 #define IDC_EDIT_PATH                   1273
 #define IDD_FORM_Log                    1274
 #define IDD_FORM_Blank                  211
+#define IDD_FORM_About                  212
 #define IDC_BLANKONCONNECT              1356
 #define IDC_BLANK_LOGO                  1357
 #define IDC_BLANK_LOGO_BROWSE           1358
@@ -344,7 +345,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_3D_CONTROLS                     1
-#define _APS_NEXT_RESOURCE_VALUE        212
+#define _APS_NEXT_RESOURCE_VALUE        213
 #define _APS_NEXT_COMMAND_VALUE         32906
 #define _APS_NEXT_CONTROL_VALUE         1367
 #define _APS_NEXT_SYMED_VALUE           101

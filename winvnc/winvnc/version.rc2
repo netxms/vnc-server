@@ -45,9 +45,9 @@ BEGIN
             VALUE "CompanyName", "Raden Solutions"
             VALUE "FileDescription", "NetXMS VNC Server"
             VALUE "FileVersion", APS_FULLVERSION_STR
-            VALUE "InternalName", "nxvnc"
-            VALUE "LegalCopyright", "Copyright © 2002-" STRINGIZE(APS_DATEYEAR) " UltraVNC Team Members. Copyright © " STRINGIZE(APS_DATEYEAR) " Raden Solutions."
-            VALUE "OriginalFilename", "nxvnc.exe"
+            VALUE "InternalName", "nxVNC"
+            VALUE "LegalCopyright", "Copyright \251 " STRINGIZE(APS_DATEYEAR) " Raden Solutions"
+            VALUE "OriginalFilename", "nxVNC.exe"
             VALUE "ProductName", "NetXMS VNC Server"
             VALUE "ProductVersion", APS_FULLVERSION_STR
         END

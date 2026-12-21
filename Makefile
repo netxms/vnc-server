@@ -10,7 +10,7 @@
 #
 # Third-party libraries are downloaded and built as static libraries under
 # $(BUILD)/deps-* on the first run. Results in $(BUILD), with the third-party
-# and GCC runtimes linked in: nxvnc.exe and nxvnc-settings.exe
+# and GCC runtimes linked in: nxVNC.exe and nxVNC-settings.exe
 #
 # Windows only: `make installer` builds the setup with Inno Setup into
 # installer/setupfile, signed with C:\signtool\signtool.cmd (`make installer SIGNTOOL=`
@@ -194,24 +194,24 @@ SYSLIBS := -lws2_32 -lwinmm -lversion -lwtsapi32 -luserenv -ld3d11 -ldxgi -lbcry
            -lshlwapi -lnetapi32 -lole32 -loleaut32 -luuid -lgdi32 \
            -luser32 -ladvapi32 -lshell32
 
-BINARIES := $(BUILD)/nxvnc.exe $(BUILD)/nxvnc-settings.exe
+BINARIES := $(BUILD)/nxVNC.exe $(BUILD)/nxVNC-settings.exe
 
 .PHONY: all server deps installer test clipboard-test clean distclean
 .DELETE_ON_ERROR:
 .DEFAULT_GOAL := all
 
 all: $(BINARIES)
-server: $(BUILD)/nxvnc.exe
+server: $(BUILD)/nxVNC.exe
 
 $(RES_O): winvnc/winvnc/resource.h winvnc/winvnc/nxvnc.exe.manifest winvnc/winvnc/version.rc2 \
 	common/versionServerViewer.inc $(wildcard winvnc/winvnc/res/*)
 $(SETTINGS_RES_O): winvnc/winvnc/resource.h winvnc/winvnc/nxvnc-settings.exe.manifest \
 	common/versionServerViewer.inc winvnc/winvnc/res/nxmc.ico
 
-$(BUILD)/nxvnc.exe: $(SERVER_OBJ) $(RES_O)
+$(BUILD)/nxVNC.exe: $(SERVER_OBJ) $(RES_O)
 	$(CXX) -mwindows -static -o $@ $^ $(LDFLAGS) -L$(NDEPS)/lib $(addprefix -l,$(DEP_LIBS)) $(SYSLIBS)
 
-$(BUILD)/nxvnc-settings.exe: $(SETTINGS_OBJ) $(SETTINGS_RES_O)
+$(BUILD)/nxVNC-settings.exe: $(SETTINGS_OBJ) $(SETTINGS_RES_O)
 	$(CXX) -mwindows -static -o $@ $^ $(LDFLAGS) $(SYSLIBS)
 
 $(OBJDIR)/%.c.o: %.c $(STAMP)

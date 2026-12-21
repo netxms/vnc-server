@@ -24,7 +24,7 @@ Setup installs the `nxvnc` service and the settings app in `%ProgramFiles%\NetXM
 
 For unattended installation, run the setup executable with `/VERYSILENT /SUPPRESSMSGBOXES`. Use `/setpasswd=<password>` to supply a full-access password of 1–8 printable ASCII characters. A password cannot start with a hyphen, contain a double quote, or end with a backslash. With `/setpasswd` omitted or empty, a clean install has no password. Existing passwords and passwords in a bundled INI are kept.
 
-Setup copies the bundled settings before running `nxvnc.exe -setpasswd` when a password is supplied. It then runs `nxvnc.exe -softwarecad`, configures the firewall, and runs `nxvnc.exe -install`. If writing the requested password fails, setup returns a nonzero exit code and skips service installation and startup. On an upgrade, the existing service stays disabled after a failed password write.
+Setup copies the bundled settings before running `nxVNC.exe -setpasswd` when a password is supplied. It then runs `nxVNC.exe -softwarecad`, configures the firewall, and runs `nxVNC.exe -install`. If writing the requested password fails, setup returns a nonzero exit code and skips service installation and startup. On an upgrade, the existing service stays disabled after a failed password write.
 
 ## Configuration
 
@@ -74,13 +74,13 @@ Build from the repository root with GNU Make and MinGW-w64. Other compilers are 
 pacman -S make git mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-nasm
 ```
 
-- `make` downloads and builds the static dependencies and produces `nxvnc.exe` and `nxvnc-settings.exe` in `build/mingw64/`.
+- `make` downloads and builds the static dependencies and produces `nxVNC.exe` and `nxVNC-settings.exe` in `build/mingw64/`.
 - `make test` builds and runs the capture geometry, host rule and file transfer refusal tests with the build host's C++17 compiler.
 - `make clipboard-test` builds `tests/clipboard.exe`. Run it on Windows to check the extended clipboard wire format.
 
 ### Build the installer
 
-On Windows, run `make installer` from the MSYS2 UCRT64 shell with Inno Setup 6 installed. It writes `nxvnc-<version>-x64-setup.exe` to `installer/setupfile/`. Set `ISCC` if the compiler is installed at a custom path. The default signing command is `C:\signtool\signtool.cmd`. Use `make installer SIGNTOOL=` to build an unsigned installer.
+On Windows, run `make installer` from the MSYS2 UCRT64 shell with Inno Setup 6 installed. It writes `nxVNC-<version>-x64-setup.exe` to `installer/setupfile/`. Set `ISCC` if the compiler is installed at a custom path. The default signing command is `C:\signtool\signtool.cmd`. Use `make installer SIGNTOOL=` to build an unsigned installer.
 
 Optional site files go in `installer/bundle/`. Use `make installer BUNDLE='C:\path with spaces\site'` to use a different [bundle folder](installer/bundle/README.md).
 

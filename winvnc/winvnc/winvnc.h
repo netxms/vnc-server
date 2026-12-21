@@ -77,5 +77,5 @@ const char winvncdelSoftwarecadHelper[]		= "-delsoftwarecadhelper";
 const char winvncKill[]						= "-kill";
 
 // Usage string
-const char winvncUsageText[]		= "nxvnc -install | -uninstall\n"
-	"nxvnc -setpasswd <password>\n";
+const char winvncUsageText[]		= "nxVNC -install | -uninstall\n"
+	"nxVNC -setpasswd <password>\n";
