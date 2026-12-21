@@ -151,19 +151,6 @@ BEGIN
     GROUPBOX        "Notifications",IDC_STATIC,7,7,344,44
 END
 
-IDD_FORM_Network DIALOGEX 0, 0, 361, 207
-STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_CAPTION
-CAPTION "Network"
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
-BEGIN
-    LTEXT           "Command line the service uses to connect to a viewer",IDC_STATIC,13,19,308,8
-    EDITTEXT        IDC_SERVICE_COMMANDLINE,13,30,308,14,ES_AUTOHSCROLL
-    LTEXT           "Example: -autoreconnect ID:1234 -connect host",IDC_STATIC,13,46,308,8
-    CONTROL         "Require authentication for server-initiated connections",IDC_REVERSEAUTH,
-                    "Button",BS_AUTOCHECKBOX | BS_MULTILINE | WS_TABSTOP,13,61,308,10
-    GROUPBOX        "Reverse connection",IDC_STATIC,7,7,344,75
-END
-
 IDD_FORM_Rules DIALOGEX 0, 0, 361, 222
 STYLE DS_SETFONT | DS_FIXEDSYS | WS_CHILD | WS_CAPTION
 CAPTION "Rules"

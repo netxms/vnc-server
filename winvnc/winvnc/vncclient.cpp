@@ -78,7 +78,6 @@ using namespace std;
 
 #define DWEXTRA_VNC_REMOTE  0x564e4300
 
-int getinfo(char mytext[1024]);
 extern bool PreConnect;
 int PreConnectID = 0;
 
@@ -424,22 +423,13 @@ vncClientThread::~vncClientThread()
 }
 
 BOOL
-vncClientThread::Init(vncClient* client, vncServer* server, VSocket* socket, BOOL auth, BOOL shared)
+vncClientThread::Init(vncClient* client, vncServer* server, VSocket* socket)
 {
 	// Save the server pointer and window handle
 	m_deleted = false;
 	m_server = server;
 	m_socket = socket;
 	m_client = client;
-	m_auth = auth;
-	m_shared = shared;
-	m_autoreconnectcounter_quit = false;
-	m_client->m_Autoreconnect = m_server->AutoReconnect();
-	m_server->AutoReconnect(false);
-
-	m_AutoReconnectPort = m_server->AutoReconnectPort();
-	strcpy_s(m_szAutoReconnectAdr, m_server->AutoReconnectAdr());
-	strcpy_s(m_szAutoReconnectId, m_server->AutoReconnectId());
 	point_status = NULL;
 	nr_points = 0;
 	std::thread thread;
@@ -461,74 +451,20 @@ vncClientThread::Init(vncClient* client, vncServer* server, VSocket* socket, BOO
 BOOL
 vncClientThread::InitVersion()
 {
-	bool repeaterkeepaliveloop = true;
+	m_major = 0;
+	m_minor = 0;
+
+	rfbProtocolVersionMsg protocolMsg{};
+	sprintf_s((char*)protocolMsg, 13,
+		rfbProtocolVersionFormat,
+		rfbProtocolMajorVersion,
+		rfbProtocolMinorVersion);
+	if (!m_socket->SendExact((char*)&protocolMsg, sz_rfbProtocolVersionMsg))
+		return FALSE;
+
 	rfbProtocolVersionMsg protocol_ver{};
-	while (repeaterkeepaliveloop)
-	{
-		// adzm 2010-09
-		repeaterkeepaliveloop = false;
-		m_major = 0;
-		m_minor = 0;
-
-		protocol_ver[12] = 0;
-		if (strcmp(m_client->ProtocolVersionMsg, "0.0.0.0") == 0)
-		{
-			// Generate the server's protocol version
-			// RDV 2010-6-10
-			rfbProtocolVersionMsg protocolMsg{};
-			sprintf_s((char*)protocolMsg, 13,
-				rfbProtocolVersionFormat,
-				rfbProtocolMajorVersion,
-				rfbProtocolMinorVersion);
-			// adzm 2010-08
-			bool bRetry = true;
-			bool bReady = false;
-			int nRetry = 0;
-			while (!bReady && bRetry) {
-				// RDV 2010-6-10
-				int Send_OK = 0;
-				int Recv_OK = 0;
-				Send_OK = m_socket->SendExact((char*)&protocolMsg, sz_rfbProtocolVersionMsg);
-				if (Send_OK == 1)
-				{
-					Recv_OK = m_socket->ReadExact((char*)&protocol_ver, sz_rfbProtocolVersionMsg);
-				}
-				// Send our protocol version, and get the client's protocol version
-				if (!Send_OK || !Recv_OK) {
-					bReady = false;
-					// we need to reconnect!
-
-					Sleep(std::min(nRetry * 1000, 30000));
-
-					if (TryReconnect()) {
-						// reconnect if in SC mode and not already using AutoReconnect
-						bRetry = true;
-						nRetry++;
-					}
-					else {
-						bRetry = false;
-					}
-				}
-				else {
-					bReady = true;
-				}
-			}
-
-			if (!bReady) {
-				return FALSE;
-			}
-		}
-		else memcpy(protocol_ver, m_client->ProtocolVersionMsg, sz_rfbProtocolVersionMsg);
-		//We let the repeater send a invalid sz_rfbProtocolVersionMsg, that start with "REP"
-		//Old serverversion return FALSE; and close repeater connection
-		//Using an old repeater this doesn't make a difference
-
-		if (strncmp(protocol_ver, "REP", 3) == 0)
-		{
-			vnclog.Print(LL_STATE, VNCLOG("Keepalive received\n"));
-			repeaterkeepaliveloop = true;
-		}
-	}
+	if (!m_socket->ReadExact((char*)&protocol_ver, sz_rfbProtocolVersionMsg))
+		return FALSE;
 
 	// sf@2006 - Trying to fix neverending authentication bug - Check if this is RFB protocol
 	if (strncmp(protocol_ver, "RFB", 3) != 0)
@@ -585,13 +521,7 @@ BOOL
 vncClientThread::FilterClients_Ask_Permission()
 {
 	// Verify the peer host name against the AuthHosts string
-	vncServer::AcceptQueryReject verified;
-	if (m_auth) {
-		verified = vncServer::aqrAccept;
-	}
-	else {
-		verified = m_server->VerifyHost(m_socket->GetPeerName(false));
-	}
+	vncServer::AcceptQueryReject verified = m_server->VerifyHost(m_socket->GetPeerName(false));
 
 	// If necessary, query the connection with a timed dialog
 	char username[UNLEN + 1];
@@ -634,13 +564,7 @@ BOOL
 vncClientThread::FilterClients_Blacklist()
 {
 	// Verify the peer host name against the AuthHosts string
-	vncServer::AcceptQueryReject verified;
-	if (m_auth) {
-		verified = vncServer::aqrAccept;
-	}
-	else {
-		verified = m_server->VerifyHost(m_socket->GetPeerName(false));
-	}
+	vncServer::AcceptQueryReject verified = m_server->VerifyHost(m_socket->GetPeerName(false));
 
 	if (verified == vncServer::aqrReject) {
 		return FALSE;
@@ -844,7 +768,7 @@ vncClientThread::InitAuthenticate()
 	}
 
 	// If the client wishes to have exclusive access then remove other clients
-	if (settings->getConnectPriority() == 3 && !m_shared)
+	if (settings->getConnectPriority() == 3)
 	{
 		// Existing
 		if (m_server->AuthClientCount() > 0)
@@ -854,7 +778,7 @@ vncClientThread::InitAuthenticate()
 		}
 	}
 	// adzm 2010-09
-	if (!(client_ini.flags & clientInitShared) && !m_shared)
+	if (!(client_ini.flags & clientInitShared))
 	{
 		// Which client takes priority, existing or incoming?
 		if (settings->getConnectPriority() < 1)
@@ -883,25 +807,16 @@ BOOL vncClientThread::AuthenticateClient(std::vector<CARD8>& current_auth)
 	// adzm 2010-09 - Gather all authentication types we support
 	std::vector<CARD8> auth_types;
 
-	// obviously needs to be one that we suggested in the first place
-	bool bSCPromptActive = std::find(current_auth.begin(), current_auth.end(), rfbUltraVNC_SCPrompt) != current_auth.end();
-
 	if (current_auth.empty()) {
 		// send the UltraVNC auth type to identify ourselves as an UltraVNC Server, but only initially
 		auth_types.push_back(rfbUltraVNC);
 		auth_types.push_back(rfbClientInitExtraMsgSupportNew);
 	}	
 
-	if ((settings->getScPrompt() || settings->getScExit()) && !bSCPromptActive)
-	{
-		// adzm 2010-10 - Add the SCPrompt pseudo-auth
-		auth_types.push_back(rfbUltraVNC_SCPrompt);
-	}
-	else
 	{
 		vncPasswd::ToText plain(settings->getPasswd(), settings->getSecure());
 
-		if (m_auth || (strlen(plain) == 0))
+		if (strlen(plain) == 0)
 		{
 			auth_types.push_back(rfbNoAuth);
 		}
@@ -953,10 +868,6 @@ BOOL vncClientThread::AuthenticateClient(std::vector<CARD8>& current_auth)
 	case rfbNoAuth:
 		auth_success = TRUE;
 		break;
-	case rfbUltraVNC_SCPrompt:
-		// adzm 2010-10 - Do the SCPrompt auth
-		auth_success = AuthSCPrompt(auth_message);
-		break;
 	default:
 		auth_success = FALSE;
 		break;
@@ -971,20 +882,10 @@ BOOL vncClientThread::AuthenticateClient(std::vector<CARD8>& current_auth)
 		if (auth_accepted == rfbUltraVNC) {
 			auth_result = rfbVncAuthContinue;
 		}
-		else if ((settings->getScPrompt() || settings->getScExit()) && !bSCPromptActive) {
-			auth_result = rfbVncAuthContinue;
-		}
 		else {
 			auth_result = rfbVncAuthOK;
 		}
 	}
-
-	// RDV 2010-4-10
-	// This is a good spot for asking the user permission Accept/Reject
-	// Only when auth_result == rfbVncAuthOK, in all other cases it isn't needed
-	// adzm 2010-10 - This was causing failure with DSM plugin, since this is
-	// pretty much the same as another auth type we'll just move it into that code
-	// instead. So see the AuthSCPrompt function.
 
 	// RFB 3.7 proceeds directly to initialization after security type None.
 	if (m_minor != 7 || auth_accepted != rfbNoAuth) {
@@ -1028,22 +929,7 @@ BOOL vncClientThread::AuthenticateLegacyClient()
 {
 	vncPasswd::ToText plain(settings->getPasswd(), settings->getSecure());
 
-	CARD32 auth_type = rfbInvalidAuth;
-
-	if (strlen(plain) > 0)
-	{
-		auth_type = rfbVncAuth;
-	}
-	else if (m_auth || (strlen(plain) == 0))
-	{
-		auth_type = rfbNoAuth;
-	}
-
-	// abort if invalid
-	if (auth_type == rfbInvalidAuth) {
-		SendConnFailed("unable to determine legacy authentication method");
-		return FALSE;
-	}
+	CARD32 auth_type = strlen(plain) > 0 ? rfbVncAuth : rfbNoAuth;
 
 	// RDV 2010-4-10
 	// CARD32, byte swap is needed
@@ -1176,38 +1062,6 @@ BOOL vncClientThread::AuthVnc(std::string& auth_message)
 	}
 }
 
-// adzm 2010-10
-BOOL vncClientThread::AuthSCPrompt(std::string& auth_message)
-{
-	// Check if viewer accept connection
-	char mytext[1024];
-	getinfo(mytext);
-	int size = (int)strlen(mytext);
-	//adzm 2010-09 - minimize packets. SendExact flushes the queue.
-	if (!m_socket->SendExactQueue((char*)&size, sizeof(int)))
-		return FALSE;
-	if (!m_socket->SendExact((char*)mytext, size))
-		return FALSE;
-	// Give the user time to respond to the SC prompt (raise timeout for interactive wait)
-	m_socket->SetTimeout(120000);
-	m_client->authAttempted = true;
-	int nummer = 0;
-	if (!m_socket->ReadExact((char*)&nummer, sizeof(int)))
-	{
-		m_socket->SetTimeout(30000);
-		return FALSE;
-	}
-	m_socket->SetTimeout(30000);
-	if (nummer == 0)
-	{
-		auth_message = "Viewer refused connection";
-		return FALSE;
-	}
-	else {
-		return TRUE;
-	}
-}
-
 void
 ClearKeyState(BYTE key)
 {
@@ -1327,84 +1181,17 @@ void GetIPString(char* buffer, int buflen)
 bool vncClientThread::InitSocket()
 {
 	// To avoid people connecting and then halting the connection, set a timeout
-
-	// adzm 2010-10 - Set 0 timeout if using repeater
-	VBool bSocketTimeoutSet = VFalse;
-	if (m_client->GetRepeaterID()) {
-		bSocketTimeoutSet = m_socket->SetTimeout(0);
-	}
-	else {
-		bSocketTimeoutSet = m_socket->SetTimeout(30000);
-	}
-	if (!bSocketTimeoutSet) {
+	if (!m_socket->SetTimeout(30000)) {
 		vnclog.Print(LL_INTERR, VNCLOG("failed to set socket timeout(%d)\n"), GetLastError());
 	}
 
 	// Detect loopback early so auth relaxation decisions can be applied before
 	// any protocol handshaking. The peer address comes from the OS, so it cannot be
-	// spoofed by a remote client. Always recompute (not just set-to-true): the same
-	// vncClient/socket pair can be reused across a repeater/auto-reconnect cycle
-	// (see TryReconnect(), which calls InitSocket() again on a new outbound socket),
-	// so a stale loopback flag from a previous connection must not leak forward.
+	// spoofed by a remote client.
 	const char* peerAddr = m_socket->GetPeerName(false);
 	m_client->m_IsLoopback = (peerAddr != NULL && IsLoopbackAddress(peerAddr));
 
 	return true;
-}
-
-bool vncClientThread::TryReconnect()
-{
-	if (m_client == NULL) return false;
-	if (fShutdownOrdered || m_client->m_Autoreconnect || !m_client->GetHost() || !m_client->GetRepeaterID()) {
-		return false;
-	}
-
-	if (m_socket) {
-		m_socket->Close();
-		if (m_client && m_client->m_socket) {
-			m_client->m_socket = NULL;
-		}
-		delete m_socket;
-		m_socket = NULL;
-	}
-
-	// Attempt to create a new socket
-	VSocket* tmpsock = new VSocket;
-	if (!tmpsock) {
-		return false;
-	}
-
-	m_socket = tmpsock;
-	if (m_client) {
-		m_client->m_socket = tmpsock;
-	}
-
-	// Connect out to the specified host on the UltraVNC Viewer listen port
-	// To be really good, we should allow a display number here but
-	// for now we'll just assume we're connecting to display zero
-	bool result;
-	if (settings->getIPV6())
-		result = m_socket->CreateConnect(m_client->GetHost(), m_client->GetHostPort());
-	else {
-		m_socket->Create();
-		result = m_socket->Connect(m_client->GetHost(), m_client->GetHostPort());
-	}
-	if (result) {
-		if (m_client->GetRepeaterID()) {
-			char finalidcode[_MAX_PATH];
-			//adzm 2010-08 - this was sending uninitialized data over the wire
-			ZeroMemory(finalidcode, sizeof(finalidcode));
-			strncpy_s(finalidcode, m_client->GetRepeaterID(), sizeof(finalidcode) - 1);
-
-			m_socket->Send(finalidcode, 250);
-
-			InitSocket();
-
-			return true;
-		}
-	}
-
-	return false;
 }
 
 void
@@ -1446,30 +1233,9 @@ vncClientThread::run()
 	{
 		// Version negotiation failed before any auth attempt — undo pre-emptive blacklist entry.
 		m_server->RemAuthHostsBlacklist(m_client->GetClientNameAddress());
-		// wa@2005 - AutoReconnection attempt if required
-		if (m_client->m_Autoreconnect && !fShutdownOrdered)
-		{
-			for (int i = 0; i < 10 * m_server->AutoReconnect_counter; i++)
-			{
-				Sleep(100);
-				if (m_autoreconnectcounter_quit) return;
-			}
-			m_server->AutoReconnect_counter += 10;
-			if (m_server->AutoReconnect_counter > 20) m_server->AutoReconnect_counter = 20;
-			vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient I\n"));
-			m_server->AutoReconnect(m_client->m_Autoreconnect);
-			m_server->AutoReconnectPort(m_AutoReconnectPort);
-			m_server->AutoReconnectAdr(m_szAutoReconnectAdr);
-			m_server->AutoReconnectId(m_szAutoReconnectId);
-			if (settings->getIPV6())
-				postHelper::PostAddNewClient4(1111, 1111);
-			else
-				postHelper::PostAddNewClient(1111, 1111);
-		}
 		m_server->RemoveClient(m_client->GetClientId());
 		return;
 	}
-	m_server->AutoReconnect_counter = 0;
 	vnclog.Print(LL_INTINFO, VNCLOG("negotiated version\n"));
 
 	// AUTHENTICATE LINK
@@ -1480,20 +1246,6 @@ vncClientThread::run()
 		if (!m_client->forceBlacklist && !m_client->authAttempted)
 			m_server->RemAuthHostsBlacklist(m_client->GetClientNameAddress());
 		m_server->RemoveClient(m_client->GetClientId());
-		if (!fShutdownOrdered) {
-			if (m_client->m_Autoreconnect)
-			{
-				vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient II\n"));
-				m_server->AutoReconnect(m_client->m_Autoreconnect);
-				m_server->AutoReconnectPort(m_AutoReconnectPort);
-				m_server->AutoReconnectAdr(m_szAutoReconnectAdr);
-				m_server->AutoReconnectId(m_szAutoReconnectId);
-				if (settings->getIPV6())
-					postHelper::PostAddNewClient4(1111, 1111);
-				else
-					postHelper::PostAddNewClient(1111, 1111);
-			}
-		}
 		return;
 	}
 
@@ -3008,12 +2760,6 @@ vncClientThread::run()
 		}
 	}
 
-	if (fShutdownOrdered) {
-		m_autoreconnectcounter_quit = true;
-		//needed to give autoreconnect (max 100) to quit
-		Sleep(200);
-	}
-
 	if (m_client->m_bClientHasBlockedInput)
 	{
 		m_client->m_bClientHasBlockedInput = false;
@@ -3047,21 +2793,6 @@ vncClientThread::run()
 	// It also guarantees that the client will not be passed further
 	// updates
 	m_server->RemoveClient(m_client->GetClientId());
-
-	if (!fShutdownOrdered) {
-		if (m_client->m_Autoreconnect)
-		{
-			vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient II\n"));
-			m_server->AutoReconnect(m_client->m_Autoreconnect);
-			m_server->AutoReconnectPort(m_AutoReconnectPort);
-			m_server->AutoReconnectAdr(m_szAutoReconnectAdr);
-			m_server->AutoReconnectId(m_szAutoReconnectId);
-			if (settings->getIPV6())
-				postHelper::PostAddNewClient4(1111, 1111);
-			else
-				postHelper::PostAddNewClient(1111, 1111);
-		}
-	}
 }
 
 // The vncClient itself
@@ -3137,10 +2868,6 @@ vncClient::vncClient() : m_clipboard(ClipboardSettings::defaultServerCaps), Send
 	NewsizeW = 0;
 	NewsizeH = 0;
 
-	// adzm 2009-07-05
-	m_szRepeaterID = NULL; // as in, not using
-	m_szHost = NULL;
-	m_hostPort = 0;
 	m_initial_update = false;
 	m_nScale_viewer = 1;
 	nr_incr_rgn_empty = 0;
@@ -3192,28 +2919,15 @@ vncClient::~vncClient()
 
 	// A client whose thread never started is deleted under the clients lock, and the
 	// ID_CLOSE handler needs that lock. It also had no session to end.
-	if (m_thread_ClientThread != NULL && (settings->getScExit() || (settings->RunningFromExternalServiceRdp())) && !fShutdownOrdered) // if fShutdownOrdered, hwnd may not be valid
+	if (m_thread_ClientThread != NULL && settings->RunningFromExternalServiceRdp() && !fShutdownOrdered) // if fShutdownOrdered, hwnd may not be valid
 	{
-		//adzm 2009-06-20 - if we are SC, only exit if no other viewers are connected!
-		// (since multiple viewers is now allowed with the new DSM plugin)
-		// adzm 2009-08-02
-		// adzm 2010-08 - stay alive if we have an UnauthClientCount as well, since another connection may be pending
+		// Stay alive while another connection is pending.
 		if ((m_server == NULL) || (m_server && m_server->AuthClientCount() == 0 && m_server->UnauthClientCount() == 0)) {
-			// We want that the server exit when the viewer exit
-			//adzm 2010-02-10 - Finds the appropriate VNC window for this process
 			HWND hwnd = postHelper::FindWinVNCWindow(true);
 			if (hwnd) SendMessage(hwnd, WM_COMMAND, ID_CLOSE, 0);
 		}
 	}
 
-	// adzm 2009-07-05
-	if (m_szRepeaterID) {
-		free(m_szRepeaterID);
-	}
-	// adzm 2009-08-02
-	if (m_szHost) {
-		free(m_szHost);
-	}
 	if (m_updatethread) {
 		m_updatethread->Kill();
 		m_updatethread->join();
@@ -3238,8 +2952,6 @@ vncClient::~vncClient()
 BOOL
 vncClient::Init(vncServer* server,
 	VSocket* socket,
-	BOOL auth,
-	BOOL shared,
 	vncClientId newid)
 {
 	// Save the server id;
@@ -3266,7 +2978,7 @@ vncClient::Init(vncServer* server,
 
 	// Spawn the child thread here
 	m_thread_ClientThread = new vncClientThread;
-	if (!m_thread_ClientThread->Init(this, m_server, m_socket, auth, shared)) {
+	if (!m_thread_ClientThread->Init(this, m_server, m_socket)) {
 		delete m_thread_ClientThread;
 		m_thread_ClientThread = NULL;
 		return FALSE;
@@ -4172,12 +3884,6 @@ BOOL vncClient::SendCacheZip(const rfb::RectVector& rects)
 void vncClient::EnableCache(BOOL enabled)
 {
 	m_encodemgr.EnableCache(enabled);
-}
-
-void vncClient::SetProtocolVersion(rfbProtocolVersionMsg* protocolMsg)
-{
-	if (protocolMsg != NULL) memcpy(ProtocolVersionMsg, protocolMsg, sz_rfbProtocolVersionMsg);
-	else strcpy_s(ProtocolVersionMsg, "0.0.0.0");
 }
 
 void vncClient::Clear_Update_Tracker()

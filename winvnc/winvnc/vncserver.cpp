@@ -32,7 +32,6 @@
 
 extern bool g_Desktop_running;
 extern bool g_DesktopThread_running;
-void* vncServer::pThis;
 
 void vncServer::ServerUpdateTracker::add_changed(const rfb::Region2D& rgn) {
 	vncClientList::iterator i;
@@ -65,63 +64,9 @@ vncServer::ServerUpdateTracker::add_copied(const rfb::Region2D& dest, const rfb:
 	}
 }
 
-char* vncServer::generateCode() {
-	PIP_ADAPTER_INFO AdapterInfo{};
-	DWORD dwBufLen = sizeof(IP_ADAPTER_INFO);
-	char* mac_addr = (char*)malloc(18);
-	if (mac_addr == NULL)
-		return NULL;
-	mac_addr[0] = '\0';
-
-	AdapterInfo = (IP_ADAPTER_INFO*)malloc(sizeof(IP_ADAPTER_INFO));
-	if (AdapterInfo == NULL) {
-		free(mac_addr);
-		return NULL; // it is safe to call free(NULL)
-	}
-
-	// Make an initial call to GetAdaptersInfo to get the necessary size into the dwBufLen variable
-	if (GetAdaptersInfo(AdapterInfo, &dwBufLen) == ERROR_BUFFER_OVERFLOW) {
-		free(AdapterInfo);
-		AdapterInfo = (IP_ADAPTER_INFO*)malloc(dwBufLen);
-		if (AdapterInfo == NULL) {
-			free(mac_addr);
-			return NULL;
-		}
-	}
-
-	if (GetAdaptersInfo(AdapterInfo, &dwBufLen) == NO_ERROR) {
-		// Contains pointer to current adapter info
-		PIP_ADAPTER_INFO pAdapterInfo = AdapterInfo;
-		do {
-			// technically should look at pAdapterInfo->AddressLength
-			//   and not assume it is 6.
-			sprintf_s(mac_addr, 18, "%02X%02X%02X%02X%02X",
-				pAdapterInfo->Address[0],// pAdapterInfo->Address[1],
-				pAdapterInfo->Address[4], pAdapterInfo->Address[3],
-				pAdapterInfo->Address[2], pAdapterInfo->Address[5]);
-
-			if (!(pAdapterInfo->Address[0] == 0 && pAdapterInfo->Address[4] == 0 &&
-					pAdapterInfo->Address[3] == 0 && pAdapterInfo->Address[2] == 0 &&
-					pAdapterInfo->Address[5] == 0)) {
-				free(AdapterInfo);
-				return mac_addr; // caller must free.
-			}
-
-			pAdapterInfo = pAdapterInfo->Next;
-		} while (pAdapterInfo && pAdapterInfo->Address[0] == 0);
-	}
-	free(AdapterInfo);
-	return mac_addr; // caller must free.
-}
-
-
-
 // Constructor/destructor
 vncServer::vncServer()
 {
-	// used for our retry timer proc;
-	pThis = this;
-	AutoReconnect_counter = 0;
 	// Initialise some important stuffs...
 	m_socketConn = NULL;
 	m_desktop = NULL;
@@ -136,24 +81,10 @@ vncServer::vncServer()
 	// Initialise the update tracker
 	m_update_tracker.init(this);
 	m_fXRichCursor = false;
-	// sf@2003 - Autoreconnect
-	m_fAutoReconnect = false;
-	m_fIdReconnect = false;
-	m_AutoReconnectPort = 0;
-	strcpy_s(m_szAutoReconnectAdr, "");
-	memset(m_szAutoReconnectId, 0, sizeof(m_szAutoReconnectId));
 	m_impersonationtoken = NULL; //byteboon
 	OS_Shutdown = false;
 	startTime = GetTickCount();
 	m_fSendExtraMouse = TRUE;
-	retryThreadHandle = NULL;
-	retrysock = NULL;
-	char* generatedcode = generateCode();
-	if (generatedcode != NULL) {
-		strcpy_s(code, generatedcode);
-		free(generatedcode);
-	}
-
 }
 
 vncServer::~vncServer()
@@ -165,23 +96,11 @@ void
 vncServer::ShutdownServer()
 {
 	vnclog.Print(LL_STATE, VNCLOG("shutting down server object2\n"));
-	m_fAutoReconnect = FALSE;
-	m_fIdReconnect = FALSE;
 
 	// If there is a socket_conn object then delete it
 	if (m_socketConn != NULL) {
 		delete m_socketConn;
 		m_socketConn = NULL;
-	}
-
-	if (retrysock != NULL)
-		retrysock->Shutdown();
-
-	//if some reconnect is running wait until timeout
-	if (retryThreadHandle != NULL) {
-		WaitForSingleObject(retryThreadHandle, INFINITE);
-		CloseHandle(retryThreadHandle);
-		retryThreadHandle = NULL;
 	}
 
 	// Modif Jeremy C.
@@ -228,26 +147,7 @@ vncServer::ShutdownServer()
 }
 
 // Client handling functions
-vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, BOOL outgoing)
-{
-	return AddClient(socket, auth, shared, 0, NULL, outgoing);
-}
-
-vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, rfbProtocolVersionMsg* protocolMsg, BOOL outgoing)
-{
-	return AddClient(socket, auth, shared, 0, protocolMsg, outgoing);
-}
-
-// adzm 2009-07-05 - repeater IDs
-vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, int capability, rfbProtocolVersionMsg* protocolMsg,
-	BOOL outgoing)
-{
-	return AddClient(socket, auth, shared, 0, protocolMsg, NULL, NULL, 0, outgoing);
-}
-
-// adzm 2009-07-05 - repeater IDs
-vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, int capability, rfbProtocolVersionMsg* protocolMsg,
-	VString szRepeaterID, VString szHost, VCard port, BOOL outgoing)
+vncClientId vncServer::AddClient(VSocket* socket)
 {
 	vnclog.Print(LL_STATE, VNCLOG("AddClient() started\n"));
 	vncClient* client;
@@ -269,9 +169,6 @@ vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, int ca
 	}
 	client->setTiming(GetTickCount());
 	// Set the client's settings
-	client->SetOutgoing(outgoing);
-	client->SetProtocolVersion(protocolMsg);
-	client->SetCapability(capability);
 	client->EnableKeyboard(settings->getEnableRemoteInputs());
 	client->EnablePointer(settings->getEnableRemoteInputs());
 	client->EnableGii(settings->getEnableRemoteInputs());
@@ -279,18 +176,8 @@ vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, int ca
 	client->ForceCursorShape(settings->getForceCursorShape() ? true : false);
 	client->EnableUnicode(settings->getEnableUnicodeInput() ? true : false);
 
-	// adzm 2009-07-05 - repeater IDs
-	if (szRepeaterID) {
-		client->SetRepeaterID(szRepeaterID);
-	}
-	// adzm 2009-08-02
-	if (szHost) {
-		client->SetHost(szHost);
-	}
-	client->SetHostPort(port);
-
 	// Start the client
-	if (!client->Init(this, socket, auth, shared, clientid))
+	if (!client->Init(this, socket, clientid))
 	{
 		// The client will delete the socket for us...
 		vnclog.Print(LL_CONNERR, VNCLOG("failed to initialise client object\n"));
@@ -492,54 +379,6 @@ vncServer::KillAuthClients()
 }
 
 //
-// sf@2002 - Fill the passed ListBox with clients names
-//
-void vncServer::ListAuthClients(HWND hListBox)
-{
-	vncClientList::iterator i;
-	std::lock_guard l(m_clientsLock);
-	SendMessage(hListBox, LB_RESETCONTENT, 0, 0);
-	for (i = m_authClients.begin(); i != m_authClients.end(); i++)
-	{
-		// adzm 2009-07-05
-		vncClient* client = GetClient(*i);
-		if (client->GetRepeaterID() && (strlen(client->GetRepeaterID()) > 0)) {
-			char szDescription[256];
-			_snprintf_s(szDescription, 255, "%s - %s", client->GetRepeaterID(), client->GetClientNameName());
-			szDescription[255] = '\0';
-
-			SendMessage(hListBox, LB_ADDSTRING, 0, (LPARAM)szDescription);
-		}
-		else {
-			SendMessage(hListBox, LB_ADDSTRING, 0, (LPARAM)client->GetClientNameName());
-		}
-	}
-}
-
-// adzm 2009-07-05
-void vncServer::ListUnauthClients(HWND hListBox)
-{
-	vncClientList::iterator i;
-	std::lock_guard l(m_clientsLock);
-
-	SendMessage(hListBox, LB_RESETCONTENT, 0, 0);
-	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
-		// adzm 2009-07-05
-		vncClient* client = GetClient(*i);
-		if (client->GetRepeaterID() && (strlen(client->GetRepeaterID()) > 0)) {
-			char szDescription[256];
-			_snprintf_s(szDescription, 255, "%s - %s", client->GetRepeaterID(), client->GetClientNameName());
-			szDescription[255] = '\0';
-
-			SendMessage(hListBox, LB_ADDSTRING, 0, (LPARAM)szDescription);
-		}
-		else {
-			SendMessage(hListBox, LB_ADDSTRING, 0, (LPARAM)client->GetClientNameName());
-		}
-	}
-}
-
-//
 // sf@2002 - test if there's a slow client connected
 // The criteria is a client that has been using a slow
 // encoding for more than 10 seconds after its connection
@@ -669,25 +508,6 @@ vncServer::ClientList()
 	std::lock_guard l(m_clientsLock);
 	clients = m_authClients;
 	return clients;
-}
-
-void
-vncServer::SetCapability(vncClientId clientid, int capability)
-{
-	std::lock_guard l(m_clientsLock);
-	vncClient* client = GetClient(clientid);
-	if (client != NULL)
-		client->SetCapability(capability);
-}
-
-int
-vncServer::GetCapability(vncClientId clientid)
-{
-	std::lock_guard l(m_clientsLock);
-	vncClient* client = GetClient(clientid);
-	if (client != NULL)
-		return client->GetCapability();
-	return 0;
 }
 
 const char*
@@ -1496,82 +1316,6 @@ vncServer::SetHasMouse()
 	}
 }
 
-DWORD WINAPI retryThread(LPVOID lpParam)
-{
-	vncServer* pIface = (vncServer*)lpParam;
-	pIface->actualRetryThread();
-	return true;
-}
-
-void vncServer::AutoConnectRetry()
-{
-	//Start thread if not running
-	if (m_fAutoReconnect && !fShutdownOrdered) {
-		vnclog.Print(LL_INTINFO, VNCLOG("AutoConnectRetry(): started\n"));
-		if (retryThreadHandle != NULL) {
-			DWORD dwWait = WaitForSingleObject(retryThreadHandle, 0);
-			if (dwWait == WAIT_OBJECT_0) {
-				CloseHandle(retryThreadHandle);
-				DWORD dwTId;
-				retryThreadHandle = CreateThread(NULL, 0, retryThread, pThis, 0, &dwTId);
-			}
-			else if (dwWait == WAIT_TIMEOUT) {
-				// thread still running
-			}
-		}
-		else {
-			DWORD dwTId;
-			retryThreadHandle = CreateThread(NULL, 0, retryThread, pThis, 0, &dwTId);
-		}
-	}
-}
-
-void vncServer::actualRetryThread()
-{
-	while (m_fAutoReconnect && strlen(m_szAutoReconnectAdr) > 0 && !fShutdownOrdered)
-	{
-		vnclog.Print(LL_INTINFO, VNCLOG("Attempting AutoReconnect....\n"));
-		retrysock = new VSocket;
-		if (retrysock) {
-			// Connect out to the specified host on the UltraVNC Viewer listen port
-			bool result;
-			if (settings->getIPV6())
-				result = retrysock->CreateConnect(m_szAutoReconnectAdr, m_AutoReconnectPort);
-			else {
-				retrysock->Create();
-				result = retrysock->Connect(m_szAutoReconnectAdr, m_AutoReconnectPort);
-			}
-
-			if (result) {
-				if (strlen(m_szAutoReconnectId) > 0) {
-					retrysock->Send(m_szAutoReconnectId, 250);
-					retrysock->SetTimeout(0);
-					// adzm 2009-07-05 - repeater IDs
-					// Add the new client to this server
-					AddClient(retrysock, !settings->getReverseAuthRequired(), TRUE, 0, NULL, m_szAutoReconnectId, m_szAutoReconnectAdr, m_AutoReconnectPort, true);
-					vnclog.Print(LL_INTINFO, VNCLOG("leaving reconnectThread....\n"));
-					return;
-				}
-				else {
-					// Add the new client to this server
-					// adzm 2009-08-02
-					AddClient(retrysock, !settings->getReverseAuthRequired(), TRUE, 0, NULL, NULL, m_szAutoReconnectAdr, m_AutoReconnectPort, true);
-					vnclog.Print(LL_INTINFO, VNCLOG("leaving reconnectThread....\n"));
-					return;
-				}
-			}
-			else {
-				vnclog.Print(LL_INTINFO, VNCLOG("connect failed, waitin 5 sec to retry....\n"));
-				delete retrysock;	//retry
-				retrysock = NULL;
-				if (m_fAutoReconnect && strlen(m_szAutoReconnectAdr) > 0 && !fShutdownOrdered)
-					Sleep(5000);
-			}
-		}
-	}
-	vnclog.Print(LL_INTINFO, VNCLOG("leaving reconnectThread....\n"));
-}
-
 void vncServer::NotifyClients_InputStateChange()
 {
 	std::lock_guard l(m_clientsLock);
@@ -1589,21 +1333,6 @@ void vncServer::NotifyClients_InputStateChange()
 		if (!client)
 			continue;
 		client->RequestInputStateUpdate();
-	}
-}
-
-void vncServer::StopReconnectAll()
-{
-	std::lock_guard l(m_clientsLock);
-	vncClient* client = NULL;
-	vncClientList::iterator i;
-	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
-		// Is this the right client?
-		client = GetClient(*i);
-		if (!client)
-			continue;
-
-		client->m_Autoreconnect = false;
 	}
 }
 

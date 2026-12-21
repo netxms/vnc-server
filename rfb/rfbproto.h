@@ -160,50 +160,6 @@ typedef struct {
 #define rfbProtocolMinorVersion 8
 //#define rfbProtocolMinorVersion 4 // Reserved to UltraVNC ! (as well as "6")
 
-//adzm 2010-09
-/*
- For clarity, I'll explain the way the protocol version numbers worked before RFB 3.8
-
- The 'base' minor version was 4, eg 3.4
- If MS-Logon is NOT enabled:
-   2 is added to the base (3.6, 3.16 if SC_PROMPT)
-   Note that recent UltraVNC Servers simply send rfbMsLogon as an auth type which makes this entirely unnecessary
- If SC_PROMPT is enabled:
-   10 is added to the base (3.14, 3.16 if NOT MS-Logon)
-
- In summary, 3.6 is 'standard'. 3.4 if using MS-Logon, 3.14 if MS-Logon + sc_prompt, 3.16 if sc_prompt and not MS-Logon
-
- Now the server sends the version, and the viewer negotiates the version to send back.
-
- The viewer handles the minor version as thus:
- (note that 'File Transfer' is a generic term for various UltraVNC features, such as chat, etc)
- 4 - MS-Logon, File Transfer
- 6 - File Transfer
- 14 - MS-Logon, File Transfer, SC_PROMPT
- 16 - File Transfer, SC_PROMPT
- <=3 - nothing special
- if minor version falls into any of the above categories, the same version is echoed back to the server
- otherwise, the default (3.4) is sent.
-
-   After receiving the viewer's version, if still 3.14 or 3.16, then SC_PROMPT is enabled:
-     a string describing the machine is sent immediately after the version negotiation.
-     Format of message is the length of string (little endian), followed by the string.
-     The viewer sends back a 32-bit int (little endian) value of 1 to accept, or 0 to refuse the connection
-
- RFB 3.8 changes:
-  MS-Logon is part of the authentication enum, and has been for a while. we don't need it in the RFB version any longer.
-  SC_PROMPT is definitely a strange beast, and one that is unique enough to UltraVNC that I think we can continue
-    the way we have been. So for SC_PROMPT, we can just send RFB 003.018\n. We really want to know about this
-    before the connection continues further.
-
- In summary, server will now always send 3.8 unless it needs to send 3.18 for SC_PROMPT.
-   in both situations, the old UltraVNC Viewer will reply with 3.4
-   the server can easily disable the SC_PROMPT stuff if the viewer does not indicate that it can support it.
- Downside is that old viewers will no longer have File Transfer and Text Chat available,
-   but that kind of stuff should have been negotiated via pseudoencodings anyway!
-   Since the basic VNC functionality remains, I think that is acceptable.
-*/
-
 typedef char rfbProtocolVersionMsg[13];	/* allow extra byte for null */
 
 #define sz_rfbProtocolVersionMsg 12
@@ -247,7 +203,8 @@ typedef char rfbProtocolVersionMsg[13];	/* allow extra byte for null */
 
  Now we send a byte for # of supported auth types, and then a byte for each auth type.
 
- rfbUltraVNC is not being used for anything, although rfbUltraVNC_SecureVNCPlugin has been established somewhat.
+ rfbUltraVNC identifies an UltraVNC server: the UltraVNC Viewer selects it first, then authentication repeats
+ with rfbVncAuthContinue.
  Like a lot of these things, most of the values in the authentication range will end up going unused.
  
  Rather than complicate things further, I hereby declare this scheme: the top 4-bit will define the 'owner'
@@ -285,7 +242,6 @@ typedef char rfbProtocolVersionMsg[13];	/* allow extra byte for null */
 // adzm 2010-09 - After rfbUltraVNC, auth repeats via rfbVncAuthContinue
 #define rfbVeNCypt 19
 
-#define rfbUltraVNC_SCPrompt 0x68
 // adzm 2010-09 - Ultra subtypes
 #define rfbClientInitExtraMsgSupport 0x74
 #define rfbClientInitExtraMsgSupportNew 0x75

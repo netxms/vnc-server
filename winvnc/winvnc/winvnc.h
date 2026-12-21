@@ -48,19 +48,7 @@ const char winvncRunService[]		= "-service_run";
 const char winvncRunServiceRdp[]		= "-service_rdp_run";
 const char winvncPreConnect[]		="-preconnect";
 const char winvncStartService[]		= "-service";
-const char winvncConnect[]		= "-connect";
-const char winvncAutoReconnect[]	= "-autoreconnect";
-const char winvncStopReconnect[]	= "-stopreconnect";
-const char winvncAutoReconnectId[]	= "id:";
-const char winvncReconnectId[]	= "-id:";
-const char winvncSCexit[]	= "-sc_exit";
-const char winvncSCprompt[]	= "-sc_prompt";
 const char winvncmulti[]	= "-multi";
-
-//adzm 2009-06-20
-// for use with -sc
-const char winvncRepeater[]	= "-repeater"; // set default repeater host
-extern char* g_szRepeaterHost;
 
 const char winvncStopserviceHelper[]		= "-stopservicehelper";
 const char winvncStopservice[]				= "-stopservice";
@@ -89,6 +77,5 @@ const char winvncdelSoftwarecadHelper[]		= "-delsoftwarecadhelper";
 const char winvncKill[]						= "-kill";
 
 // Usage string
-const char winvncUsageText[]		= "nxvnc [-sc_prompt] [-sc_exit] [-id:????] [-stopreconnect][-autoreconnect[ ID:????]] [-connect host[:display]] [-connect host[::port]] [-repeater host[:port]]\n"
-	"nxvnc -install | -uninstall\n"
+const char winvncUsageText[]		= "nxvnc -install | -uninstall\n"
 	"nxvnc -setpasswd <password>\n";

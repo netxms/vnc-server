@@ -150,7 +150,7 @@ SERVER_SRC := \
 		stdhdrs.cpp translate.cpp \
 		UltraVNCService.cpp \
 		vncacceptdialog.cpp vncauth.c vncbuffer.cpp vncclient.cpp \
-		vncconndialog.cpp vncdesktop.cpp vncdesktopsink.cpp vncDesktopSW.cpp \
+		vncdesktop.cpp vncdesktopsink.cpp vncDesktopSW.cpp \
 		vncdesktopthread.cpp vncencodecorre.cpp vncencodehext.cpp \
 		vncencoder.cpp vncencoderCursor.cpp vncencoderre.cpp \
 		vncEncodeTight.cpp vncEncodeUltra.cpp vncEncodeUltra2.cpp \
@@ -191,7 +191,7 @@ ALL_CXXFLAGS  = $(CXXFLAGS) -std=gnu++17 -fpermissive $(WARN) $(DEFINES) $(INCLU
 LDFLAGS ?= -s
 SYSLIBS := -lws2_32 -lwinmm -lversion -lwtsapi32 -luserenv -ld3d11 -ldxgi -lbcrypt \
            -lncrypt -lcrypt32 -lsecur32 -lcomctl32 -lcomdlg32 -ldwmapi -limm32 \
-           -liphlpapi -lshlwapi -lnetapi32 -lole32 -loleaut32 -luuid -lgdi32 \
+           -lshlwapi -lnetapi32 -lole32 -loleaut32 -luuid -lgdi32 \
            -luser32 -ladvapi32 -lshell32
 
 BINARIES := $(BUILD)/nxvnc.exe $(BUILD)/nxvnc-settings.exe

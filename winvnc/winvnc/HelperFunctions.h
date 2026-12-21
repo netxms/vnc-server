@@ -18,7 +18,6 @@
 #include <string>
 
 #define MSGFLT_ADD		1
-extern bool ClientTimerReconnect;
 
 extern HWND G_MENU_HWND;
 extern char* MENU_CLASS_NAME;
@@ -26,32 +25,6 @@ extern bool allowMultipleInstances;
 
 
 namespace postHelper {
-	extern UINT MENU_ADD_CLIENT_MSG;
-	extern UINT MENU_REPEATER_ID_MSG;
-	extern UINT MENU_AUTO_RECONNECT_MSG;
-	extern UINT MENU_STOP_RECONNECT_MSG;
-	extern UINT MENU_STOP_ALL_RECONNECT_MSG;
-	extern UINT MENU_ADD_CLIENT_MSG_INIT;
-	extern UINT MENU_ADD_CLIENT6_MSG_INIT;
-	extern UINT MENU_ADD_CLIENT6_MSG;
-	extern in6_addr G_LPARAM_IN6;
-
-	BOOL PostAddAutoConnectClient(const char* pszId);
-	BOOL PostAddNewRepeaterClient();
-	BOOL PostAddStopConnectClient();
-	BOOL PostAddStopConnectClientAll();
-	BOOL PostAddNewClientInit(unsigned long ipaddress, unsigned short port);
-
-	BOOL PostAddNewClient4(unsigned long ipaddress, unsigned short port);
-	BOOL PostAddNewClientInit4(unsigned long ipaddress, unsigned short port);
-	BOOL PostAddNewClient6(in6_addr* ipaddress, unsigned short port);
-	BOOL PostAddNewClientInit6(in6_addr* ipaddress, unsigned short port);
-
-	BOOL PostAddNewClient(unsigned long ipaddress, unsigned short port);
-	BOOL PostAddConnectClient(const char* pszId);
-	BOOL PostToThisWinVNC(UINT message, WPARAM wParam, LPARAM lParam);
-	BOOL PostToWinVNC(UINT message, WPARAM wParam, LPARAM lParam);
-
 	HWND FindWinVNCWindow(bool bThisProcess);
 }
 

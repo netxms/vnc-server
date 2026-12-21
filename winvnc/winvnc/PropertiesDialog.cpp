@@ -34,7 +34,7 @@ extern char configFile[MAX_PATH];
 static const int ApplyButton = 0x3021;
 
 static const WORD PageTemplates[] = { IDD_FORM_AUTHENTICATION, IDD_FORM_Incoming, IDD_FORM_input,
-	IDD_FORM_Misc, IDD_FORM_Blank, IDD_FORM_Notifications, IDD_FORM_Network, IDD_FORM_Rules, IDD_FORM_Log };
+	IDD_FORM_Misc, IDD_FORM_Blank, IDD_FORM_Notifications, IDD_FORM_Rules, IDD_FORM_Log };
 static const int PageCount = _countof(PageTemplates);
 static const int RestartCheckbox = 100;
 
@@ -255,13 +255,6 @@ void PropertiesDialog::DlgInitDialog(HWND hwnd)
 	if (GetDlgItem(hwnd, IDC_SAVEPASSWORDSECURE))
 		SendMessage(GetDlgItem(hwnd, IDC_SAVEPASSWORDSECURE), BM_SETCHECK, settings->getSecure(), 0);
 
-	if (GetDlgItem(hwnd, IDC_REVERSEAUTH))
-		SendMessage(GetDlgItem(hwnd, IDC_REVERSEAUTH), BM_SETCHECK, settings->getReverseAuthRequired(), 0);
-
-	if (GetDlgItem(hwnd, IDC_CHECKBRIDGE))
-		SendMessage(GetDlgItem(hwnd, IDC_CHECKBRIDGE), BM_SETCHECK, settings->getUseBridge(), 0);
-	
-
 	SetDlgItemInt(hwnd, IDC_SCALE, settings->getDefaultScale(), false);
 
 	// Remote input settings
@@ -419,8 +412,6 @@ void PropertiesDialog::DlgInitDialog(HWND hwnd)
 
 	//////////////////
 
-	if (GetDlgItem(hwnd, IDC_SERVICE_COMMANDLINE))
-		SetDlgItemText(hwnd, IDC_SERVICE_COMMANDLINE, settings->getService_commandline());
 	if (GetDlgItem(hwnd, IDC_EDITQUERYTEXT))
 		SetDlgItemText(hwnd, IDC_EDITQUERYTEXT, settings->getAccept_reject_mesg());
 
@@ -1388,11 +1379,6 @@ void PropertiesDialog::collectTab(HWND hwnd)
 			settings->setDebugMode(0);
 	}
 
-	if (GetDlgItem(hwnd, IDC_REVERSEAUTH)) {
-		HWND hReverseAuth = GetDlgItem(hwnd, IDC_REVERSEAUTH);
-		settings->setReverseAuthRequired(SendMessage(hReverseAuth, BM_GETCHECK, 0, 0) == BST_CHECKED);
-	}
-
 	if (GetDlgItem(hwnd, IDC_SCALE)) {
 		int nDScale = GetDlgItemInt(hwnd, IDC_SCALE, NULL, FALSE);
 		if (nDScale < 1 || nDScale > 9) nDScale = 1;
@@ -1415,12 +1401,6 @@ void PropertiesDialog::collectTab(HWND hwnd)
 			settings->setQueryDisableTime(atoi(disabletime));
 		else
 			settings->setQueryDisableTime(atoi(disabletime));
-	}
-
-	if (GetDlgItem(hwnd, IDC_SERVICE_COMMANDLINE)) {
-		char temp[1024]{};
-		GetDlgItemText(hwnd, IDC_SERVICE_COMMANDLINE, temp, 1024);
-		settings->setService_commandline(temp);
 	}
 
 	if (GetDlgItem(hwnd, IDC_EDITQUERYTEXT)) {

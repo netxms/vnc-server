@@ -836,16 +836,13 @@ bool UltraVNCService::IsAnyRDPSessionActive()
 
 int UltraVNCService::createWinvncExeCall(bool preconnect, bool rdpselect)
 {
-	char cmdline[SERVICE_COMMANDLINE_SIZE]{};
-	iniFileService.ReadString("admin", "service_commandline", cmdline, sizeof(cmdline));
 	char exe_file_name[MAX_PATH];
 	DWORD len = GetModuleFileName(0, exe_file_name, MAX_PATH);
 	if (len == 0 || len == MAX_PATH)
 		return -1;
-	if (_snprintf_s(app_path, sizeof(app_path), _TRUNCATE, "\"%s\" -config \"%s\"%s%s%s%s",
+	if (_snprintf_s(app_path, sizeof(app_path), _TRUNCATE, "\"%s\" -config \"%s\"%s%s",
 		exe_file_name, UltraVNCService::inifile,
 		preconnect ? " -preconnect" : "",
-		cmdline[0] ? " " : "", cmdline,
 		rdpselect ? " -service_rdp_run" : " -service_run") < 0)
 		return -1;
 	return 0;

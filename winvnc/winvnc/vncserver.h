@@ -55,8 +55,6 @@ const int MAX_CLIENTS = 128;
 
 // The vncServer class itself
 
-class CloudThread;
-
 class vncServer
 {
 public:
@@ -68,16 +66,8 @@ public:
 	vncServer();
 	~vncServer();
 
-	char code[18]{};
-	char* generateCode();
-
 	// Client handling functions
-	virtual vncClientId AddClient(VSocket *socket, BOOL auth, BOOL shared, BOOL outgoing);
-	virtual vncClientId AddClient(VSocket *socket, BOOL auth, BOOL shared, rfbProtocolVersionMsg *protocolMsg, BOOL outgoing);
-	virtual vncClientId AddClient(VSocket *socket,
-		BOOL auth, BOOL shared, int capability,rfbProtocolVersionMsg *protocolMsg, BOOL outgoing);
-	virtual vncClientId AddClient(VSocket *socket,
-		BOOL auth, BOOL shared, int capability,rfbProtocolVersionMsg *protocolMsg, VString szRepeaterID, VString szHost, VCard port, BOOL outgoing);
+	virtual vncClientId AddClient(VSocket *socket);
 
 	virtual BOOL Authenticated(vncClientId client);
 	virtual void KillClient(vncClientId client);
@@ -88,11 +78,9 @@ public:
 	virtual UINT UnauthClientCount();
 
 	virtual void KillAuthClients();
-	virtual void ListAuthClients(HWND hListBox);
 	virtual void WaitUntilAuthEmpty();
 
 	virtual void KillUnauthClients();
-	virtual void ListUnauthClients(HWND hListBox); // adzm 2009-07-05
 	virtual void WaitUntilUnauthEmpty();
 
 	// Are any clients ready to send updates?
@@ -102,9 +90,6 @@ public:
 	virtual vncClient* GetClient(vncClientId clientid);
 	virtual vncClientList ClientList();
 
-	virtual void SetCapability(vncClientId client, int capability);
-
-	virtual int GetCapability(vncClientId client);
 	virtual const char* GetClientNameName(vncClientId client);
 
 	// Let a client remove itself
@@ -137,14 +122,12 @@ public:
 	int					m_autocapt;
 
 	virtual void ShutdownServer();
-	HANDLE retryThreadHandle;
 
 protected:
 	// Send a notification message
 	
 
 public:
-	int AutoReconnect_counter;
 	virtual void DoNotify(UINT message, WPARAM wparam, LPARAM lparam);
 	// Update handling, used by the screen server
 	virtual rfb::UpdateTracker &GetUpdateTracker() {return m_update_tracker;};
@@ -214,25 +197,6 @@ public:
 	virtual bool IsEncoderSet();
 
 
-	// sf@2003 - AutoReconnect
-	virtual BOOL AutoReconnect()
-	{
-		if (fShutdownOrdered) return false;
-		return m_fAutoReconnect;
-	};
-	virtual BOOL IdReconnect(){return m_fIdReconnect;};
-	virtual UINT AutoReconnectPort(){return m_AutoReconnectPort;};
-	virtual char* AutoReconnectAdr(){return m_szAutoReconnectAdr;}
-	virtual char* AutoReconnectId(){return m_szAutoReconnectId;}
-	virtual void AutoReconnect(BOOL fEnabled){m_fAutoReconnect = fEnabled;};
-	virtual void IdReconnect(BOOL fEnabled){m_fIdReconnect = fEnabled;};
-	virtual void AutoReconnectPort(UINT nPort){m_AutoReconnectPort = nPort;};
-	virtual void AutoReconnectAdr(char* szAdr){strcpy_s(m_szAutoReconnectAdr,255, szAdr);}
-	virtual void AutoReconnectId(char* szId){strcpy_s(m_szAutoReconnectId,MAX_PATH, szId);}
-	virtual void AutoConnectRetry( );
-	void actualRetryThread();
-	VSocket *retrysock;
-
 	virtual void Clear_Update_Tracker();
 	virtual void UpdateCursorShape();
 
@@ -243,7 +207,6 @@ public:
 	void SetHasMouse();
 
 	bool OS_Shutdown;
-	void StopReconnectAll();
 	char* getInfoMsg();
 
 protected:
@@ -270,8 +233,6 @@ protected:
 
 	// Internal stuffs
 protected:
-	static void*	pThis;
-
 	// Connection servers
 	vncSockConnect		*m_socketConn;
 
@@ -312,20 +273,11 @@ protected:
 	// sf@2002 - Cursor handling
 	BOOL m_fXRichCursor; 
 
-	// sf@2003 - AutoReconnect
-	BOOL m_fAutoReconnect;
-	BOOL m_fIdReconnect;
-	UINT m_AutoReconnectPort;
-	char m_szAutoReconnectAdr[255];
-	char m_szAutoReconnectId[MAX_PATH];
-
 	HINSTANCE   hWtsLib;
 
 	DWORD startTime;
     BOOL m_fSendExtraMouse;
 	bool KillAuthClientsBuzy;	
-	CloudThread* cloudThread;
-	
 };
 
 #endif

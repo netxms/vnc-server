@@ -17,7 +17,6 @@
 
 #define MAXPWLEN 8
 #define MAXMSPWLEN 32
-#define MAX_HOST_NAME_LEN 250
 
 constexpr DWORD kBlankTextFileMaxBytes = 16384;
 constexpr size_t kBlankTextCapacity = kBlankTextFileMaxBytes + 1;
@@ -40,11 +39,8 @@ public:
 	// ERROR_SUCCESS or a Win32 error code. iniSaved with an error: only the blank-screen text was not saved.
 	DWORD save(Changes changes, bool& iniSaved);
 	static constexpr size_t AuthHostsSize = 1280;
-	BOOL getUseBridge() { return m_pref_fUseBridge; };
-	BOOL getAllowInjection() { return m_pref_allowInjection; };
 
 	BOOL getSecure() { return m_pref_Secure; };
-	char* getService_commandline() { return m_pref_service_commandline; };
 	char* getAccept_reject_mesg() { return m_pref_accept_reject_mesg; };
 	BOOL getPrimary() { return m_pref_Primary; };
 	BOOL getSecondary() { return m_pref_Secondary; };
@@ -92,7 +88,6 @@ public:
 	BOOL getAutoPortSelect() { return m_pref_AutoPortSelect; };
 	LONG getPortNumber() { return m_pref_PortNumber; };
 	int getLockSettings() { return m_pref_LockSettings; };
-	void setService_commandline(char* value) { strcpy_s(m_pref_service_commandline, value); };
 	void setAccept_reject_mesg(char* value) { strcpy_s(m_pref_accept_reject_mesg, value); };
 	BOOL getDebugMode() { return m_pref_DebugMode; };
 	void setDebugMode(BOOL value) { m_pref_DebugMode = value; };
@@ -108,15 +103,12 @@ public:
 	BOOL getnoscreensaver() { return m_pref_Noscreensaver; };
 	BOOL getLoopbackOnly() { return m_pref_LoopbackOnly; };
 	int getConnectPriority() { return m_pref_ConnectPriority; };
-	BOOL getReverseAuthRequired() { return m_pref_ReverseAuthRequired; };
 	int getkeepAliveInterval() { return m_pref_keepAliveInterval; };
 	int getIdleInputTimeout() { return m_pref_IdleInputTimeout; };
 	BOOL getQueryIfNoLogon() { return m_pref_QueryIfNoLogon; };
 	UINT getSENDBUFFER_EX() { return G_SENDBUFFER_EX; };
 
 	void setQueryIfNoLogon(BOOL value) { m_pref_QueryIfNoLogon = value; };
-	void setUseBridge(BOOL value) { m_pref_fUseBridge = value; };
-	void setAllowInjection(BOOL value) { m_pref_allowInjection = value; };
 	void setSecure(BOOL value) { m_pref_Secure = value; };
 	void setRdpmode(BOOL value) { m_pref_Rdpmode = value; };
 	void setNoScreensaver(BOOL value) { m_pref_Noscreensaver = value; };
@@ -150,8 +142,6 @@ public:
 	void setNotification(BOOL value) { m_pref_Notification = value; };
 	void setNotificationSelection(int value) { m_pref_NotificationSelection = value; };
 	void setOSD(BOOL value) { m_pref_OSD = value; };
-
-	void setReverseAuthRequired(BOOL value) { m_pref_ReverseAuthRequired = value; };
 
 	void setEnableBlankMonitor(BOOL value) { m_pref_EnableBlankMonitor = value; };
 	void setBlankInputsOnly(BOOL value) { m_pref_BlankInputsOnly = value; };
@@ -190,22 +180,11 @@ public:
 	void AutoRestartFlag(BOOL fOn) { m_pref_fAutoRestart = fOn; };
 	BOOL AutoRestartFlag() { return m_pref_fAutoRestart; };
 
-	void setScExit(BOOL value) { m_pref_ScExit = value; };
-	void setScPrompt(BOOL value) { m_pref_ScPrompt = value; };
-	BOOL getScExit() { return m_pref_ScExit; };
-	BOOL getScPrompt() { return m_pref_ScPrompt; };
 
 	void setMaxCpu(int value) { m_pref_MaxCpu = value; };
 	int getMaxCpu() { return m_pref_MaxCpu; };
 	void setMaxFPS(int value) { m_pref_MaxFPS = value < 1 ? 1 : value; };
 	int getMaxFPS() { return m_pref_MaxFPS; };
-
-	void setCloudEnabled(BOOL value) { m_pref_cloudEnabled = value; };
-	BOOL getCloudEnabled() { return m_pref_cloudEnabled; };
-
-	void setCloudServer(TCHAR* value) { strcpy_s(m_pref_cloudServer, value); };
-	TCHAR* getCloudServer() { return m_pref_cloudServer; };
-
 
 	// Whether or not to allow connections from the local machine
 	void setIPV6(BOOL ok) { m_pref_ipv6_allowed = ok; };
@@ -220,11 +199,8 @@ private:
 	bool writeSettings(IniFile& target, Changes changes, char* blankTextFile);
 	IniFile iniFile;
 
-	BOOL	m_pref_fUseBridge;
-	BOOL	m_pref_allowInjection;
 	int     m_pref_keepAliveInterval;
 	int		m_pref_IdleInputTimeout;
-	char m_pref_service_commandline[1024];
 	char m_pref_accept_reject_mesg[512];
 	BOOL m_pref_EnableConnection;
 
@@ -266,7 +242,6 @@ private:
 	int m_pref_BlankFontSize;
 	int  m_pref_DefaultScale;
 	BOOL m_pref_Secure;
-	BOOL m_pref_ReverseAuthRequired;
 	BOOL m_pref_Primary;
 	BOOL m_pref_Secondary;
 	BOOL m_pref_Frame;
@@ -291,16 +266,12 @@ private:
 	BOOL m_pref_fRunningFromExternalServiceRdp;
 	BOOL m_pref_fAutoRestart;
 
-	bool m_pref_ScExit;
-	bool m_pref_ScPrompt;
 
 	LONG m_pref_MaxCpu;
 	std::atomic<LONG> m_pref_MaxFPS;
 	BOOL m_pref_ipv6_allowed;
 
-	TCHAR m_pref_cloudServer[MAX_HOST_NAME_LEN];
 	char m_pref_alternateShell[1024];
-	bool m_pref_cloudEnabled;
 	char m_pref_language[16];
 
 public:

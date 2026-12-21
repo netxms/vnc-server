@@ -28,19 +28,6 @@ extern BOOL G_ipv6_allowed;
 #include "vtypes.h"
 #include <winsock2.h>
 #include <windows.h>
-////////////////////////////
-#include <iphlpapi.h>
-extern "C" {
-        typedef ULONG (WINAPI *t_GetPerTcpConnectionEStats)(
-                PMIB_TCPROW Row, TCP_ESTATS_TYPE EstatsType,
-                PUCHAR Rw, ULONG RwVersion, ULONG RwSize,
-                PUCHAR Ros, ULONG RosVersion, ULONG RosSize,
-                PUCHAR Rod, ULONG RodVersion, ULONG RodSize);
-       typedef ULONG (WINAPI *t_SetPerTcpConnectionEStats)(
-                PMIB_TCPROW Row, TCP_ESTATS_TYPE EstatsType,
-                PUCHAR Rw, ULONG RwVersion, ULONG RwSize,
-				ULONG Offset);
-}
 
 // Socket implementation
 
@@ -146,13 +133,6 @@ public:
   VString GetSockName4();// IPv6
   VString GetSockName6();// IPv6
 
-  // Resolve
-  //        Uses the Winsock API to resolve the supplied DNS name to
-  //        an IP address and returns it as an Int32
-
-  static VCard32 Resolve4(const VString name);// IPv6
-  static bool Resolve6(const VString name, in6_addr * addr);// IPv6
-  static VCard32 Resolve(const VString name);// IPv4
 
 
   // SetTimeout

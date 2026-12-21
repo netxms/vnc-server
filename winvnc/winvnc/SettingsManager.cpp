@@ -261,7 +261,6 @@ void SettingsManager::setRunningFromExternalService(BOOL fEnabled)
 
 void SettingsManager::setDefaults()
 {
-	memset(reinterpret_cast<void*>(m_pref_service_commandline), 0, sizeof(m_pref_service_commandline));
 	memset(reinterpret_cast<void*>(m_pref_accept_reject_mesg), 0, sizeof(m_pref_accept_reject_mesg));
 	memset(reinterpret_cast<void*>(m_pref_passwd), 0, sizeof(m_pref_passwd));
 	memset(reinterpret_cast<void*>(m_pref_passwdViewOnly), 0, sizeof(m_pref_passwdViewOnly));
@@ -269,8 +268,6 @@ void SettingsManager::setDefaults()
 	memset(reinterpret_cast<void*>(m_pref_authhosts), 0, sizeof(m_pref_authhosts));
 	strcpy(m_pref_authhosts, "?");
 
-	m_pref_fUseBridge = TRUE;
-	m_pref_allowInjection = FALSE;
 	m_pref_keepAliveInterval = KEEPALIVE_INTERVAL;
 	m_pref_IdleInputTimeout = 300;
 	m_pref_Primary = true;
@@ -317,7 +314,6 @@ void SettingsManager::setDefaults()
 	m_pref_QueryIfNoLogon = 1;
 	m_pref_DefaultScale = 1;
 	m_pref_Secure = false;
-	m_pref_ReverseAuthRequired = true;
 
 	m_pref_Rdpmode = 0;
 	m_pref_Noscreensaver = 0;
@@ -336,16 +332,12 @@ void SettingsManager::setDefaults()
 	m_pref_fRunningFromExternalService = false;
 	m_pref_fRunningFromExternalServiceRdp = false;
 	m_pref_fAutoRestart = false;
-	m_pref_ScExit = false;
-	m_pref_ScPrompt = false;
 
 	m_pref_MaxCpu = 100;
 	m_pref_MaxFPS = 25;
 	m_pref_ipv6_allowed = false;
 
-	memset(m_pref_cloudServer, 0, MAX_HOST_NAME_LEN);
 	memset(m_pref_alternateShell, 0, 129);
-	m_pref_cloudEnabled = false;
 	strcpy_s(m_pref_language, "en");  // Default to English
 
 };
@@ -358,18 +350,14 @@ void SettingsManager::load()
 	m_pref_Rdpmode = iniFile.ReadInt("admin", "rdpmode", m_pref_Rdpmode);
 	m_pref_Noscreensaver = iniFile.ReadInt("admin", "noscreensaver", m_pref_Noscreensaver);
 	m_pref_Secure = iniFile.ReadInt("admin", "Secure", m_pref_Secure);
-	m_pref_ReverseAuthRequired = iniFile.ReadInt("admin", "ReverseAuthRequired", m_pref_ReverseAuthRequired);
 	m_pref_ipv6_allowed = iniFile.ReadInt("admin", "UseIpv6", m_pref_ipv6_allowed);
 	m_pref_AllowLoopback = iniFile.ReadInt("admin", "AllowLoopback", m_pref_AllowLoopback);
 	setLoopbackOnly(iniFile.ReadInt("admin", "LoopbackOnly", m_pref_LoopbackOnly));
 	m_pref_AuthRequired = iniFile.ReadInt("admin", "AuthRequired", m_pref_AuthRequired);
 	m_pref_ConnectPriority = iniFile.ReadInt("admin", "ConnectPriority", m_pref_ConnectPriority);
 	iniFile.ReadString("admin", "AuthHosts", m_pref_authhosts, sizeof(m_pref_authhosts));
-	m_pref_fUseBridge = iniFile.ReadInt("admin", "UseBridge", m_pref_fUseBridge);
-	m_pref_allowInjection = iniFile.ReadInt("admin", "AllowInjection", m_pref_allowInjection);
 	m_pref_keepAliveInterval = iniFile.ReadInt("admin", "KeepAliveInterval", m_pref_keepAliveInterval);
 	m_pref_IdleInputTimeout = iniFile.ReadInt("admin", "IdleInputTimeout", m_pref_IdleInputTimeout);
-	iniFile.ReadString("admin", "service_commandline", m_pref_service_commandline, 1024);
 	iniFile.ReadString("admin", "accept_reject_mesg", m_pref_accept_reject_mesg, 512);
 	m_pref_DebugMode = iniFile.ReadInt("admin", "DebugMode", m_pref_DebugMode);
 	iniFile.ReadString("admin", "path", m_pref_DebugPath, 512);
@@ -457,8 +445,6 @@ void SettingsManager::load()
 	}
 	m_pref_clearconsole = iniFile.ReadInt("admin", "clearconsole", m_pref_clearconsole);
 	G_SENDBUFFER_EX = iniFile.ReadInt("admin", "sendbuffer", G_SENDBUFFER_EX);	
-	iniFile.ReadString("admin", "cloudServer", m_pref_cloudServer, MAX_HOST_NAME_LEN);
-	m_pref_cloudEnabled = iniFile.ReadInt("admin", "cloudEnabled", m_pref_cloudEnabled);
 
 	iniFile.ReadString("admin", "alternate_shell", m_pref_alternateShell, 1024);
 
@@ -623,10 +609,8 @@ bool SettingsManager::writeSettings(IniFile& target, Changes changes, char* blan
 		target.WriteInt("admin", "rdpmode", m_pref_Rdpmode) &&
 		target.WriteInt("admin", "noscreensaver", m_pref_Noscreensaver) &&
 		target.WriteInt("admin", "Secure", m_pref_Secure) &&
-		target.WriteInt("admin", "ReverseAuthRequired", m_pref_ReverseAuthRequired) &&
 		target.WriteInt("admin", "ConnectPriority", m_pref_ConnectPriority) &&
 		target.WriteInt("admin", "AuthRequired", m_pref_AuthRequired) &&
-		target.WriteString("admin", "service_commandline", m_pref_service_commandline) &&
 		target.WriteString("admin", "accept_reject_mesg", m_pref_accept_reject_mesg) &&
 		target.WriteInt("poll", "MaxCpu2", m_pref_MaxCpu) &&
 		target.WriteInt("poll", "MaxFPS", m_pref_MaxFPS) &&

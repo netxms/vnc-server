@@ -98,78 +98,93 @@ line of each changed file again with `-Wall -Wextra -fsyntax-only`, without `-w`
 
 Service, settings app, `SettingsManager`.
 
-- [ ] `createWinvncExeCall` no longer reads `service_commandline`; `SERVICE_COMMANDLINE_SIZE` goes and
+- [x] `createWinvncExeCall` no longer reads `service_commandline`; `SERVICE_COMMANDLINE_SIZE` goes and
       `APP_PATH_SIZE` covers only the quoted exe, `-config "<ini>"` and the generated switches
-- [ ] Network page removed: `PageTemplates` entry, `IDD_FORM_Network`, the load/collect code for
+- [x] Network page removed: `PageTemplates` entry, `IDD_FORM_Network`, the load/collect code for
       `IDC_SERVICE_COMMANDLINE`, `IDC_REVERSEAUTH`, `IDC_CHECKBRIDGE`, and their `resource.h` IDs
-- [ ] `SettingsManager` drops `service_commandline` and `UseBridge` (default, read, accessors, write), and the
+- [x] `SettingsManager` drops `service_commandline` and `UseBridge` (default, read, accessors, write), and the
       `ReverseAuthRequired` writer and setter. Its default, read and getter stay until Task 4 because the retry
       worker still reads it
-- [ ] green: `make -j8 all`, `make test`, warning pass
+- [x] green: `make -j8 all`, `make test`, warning pass
 
 ### Task 2: Remove the single-click prompt
 
 Server handshake, command line, worker window, `SettingsManager`, README, backlog.
 
-- [ ] 0x68 removed from `rfbproto.h` (with its stale SC comment) and from `AuthenticateClient` (state, offer, case,
+- [x] 0x68 removed from `rfbproto.h` (with its stale SC comment) and from `AuthenticateClient` (state, offer, case,
       continuation) with `AuthSCPrompt()` and the then-unused `getinfo` declaration in `vncclient.cpp`; type 17,
       Continue and 0x75 unchanged
-- [ ] `-sc_exit`/`-sc_prompt` removed from the parser and the usage text; `ScExit`/`ScPrompt` members, accessors
+- [x] `-sc_exit`/`-sc_prompt` removed from the parser and the usage text; `ScExit`/`ScPrompt` members, accessors
       and the two resets in `WinMain` removed
-- [ ] remaining users simplified: the `~vncClient` last-client exit, `PostToWinVNC`, and the three cancel branches
+- [x] remaining users simplified: the `~vncClient` last-client exit, `PostToWinVNC`, and the three cancel branches
       in `vncMenu::WndProc` removed whole (see facts); the connection dialog's `getScPrompt` condition
-- [ ] README "Smaller attack surface" lists the single-click prompt; `docs/backlog/dtwinver-for-one-string.md`
+- ➕ the pre-3.8 version-number comment in `rfbproto.h` (minor versions 14/16/18 for SC_PROMPT, file transfer)
+      removed whole as the stale SC comment: the server always sends 3.8 and no code reads those versions
+- [x] README "Smaller attack surface" lists the single-click prompt; `docs/backlog/dtwinver-for-one-string.md`
       no longer names `AuthSCPrompt` as a `getinfo()` user
-- [ ] green: `make -j8 all`, `make test`, warning pass
+- [x] green: `make -j8 all`, `make test`, warning pass
 
 ### Task 3: Remove the outgoing-connection entry points in the worker
 
 Worker window, command line, client thread, `HelperFunctions`, resources, Makefile, `SettingsManager`.
 
-- [ ] the eight `postHelper` messages, their registrations, `ChangeWindowMessageFilter` calls and handlers removed;
+- [x] the eight `postHelper` messages, their registrations, `ChangeWindowMessageFilter` calls and handlers removed;
       `AllowInjection` removed from `SettingsManager`; `NXVNC_WINDOW_MESSAGE` removed from `branding.h`; the
       posted-connection comment in `vncmenu.h` updated
-- [ ] `PostAddNewClient*`, `PostToWinVNC`, `PostToThisWinVNC` and the other senders removed with the three repost
+- [x] `PostAddNewClient*`, `PostToWinVNC`, `PostToThisWinVNC` and the other senders removed with the three repost
       blocks in `vncClientThread::run` (see facts); `FindWinVNCWindow` and `G_MENU_HWND` stay
-- [ ] timer 1 keeps only `updateUser`
-- [ ] `-connect`, `-autoreconnect` (with `ID:`), `-id:`, `-stopreconnect`, `-repeater` removed with their globals,
+- [x] timer 1 keeps only `updateUser`
+- [x] `-connect`, `-autoreconnect` (with `ID:`), `-id:`, `-stopreconnect`, `-repeater` removed with their globals,
       parser state and deferred replay; the usage text lists the remaining switches
-- [ ] `IDD_OUTGOING_CONN` removed: `vncconndialog.cpp/.h`, its include in `vncmenu.cpp`, the `SERVER_SRC` entry,
+- [x] `IDD_OUTGOING_CONN` removed: `vncconndialog.cpp/.h`, its include in `vncmenu.cpp`, the `SERVER_SRC` entry,
       the `winvnc.rc` template and layout data, the `Localization.h` strings and the `resource.h` IDs (with the
       unused cloud/bridge command IDs); `IDD_ACCEPT_CONN` stays
-- [ ] source check: `grep` over `winvnc/`, `common/` and `rfb/` finds none of the retired switches (anchored at
+- [x] source check: `grep` over `winvnc/`, `common/` and `rfb/` finds none of the retired switches (anchored at
       start of line or after a non-word character, so the RDP picker text "pre-connect" does not match), the eight
       `RegisterWindowMessage` names or `MENU_*_MSG`
-- [ ] green: `make -j8 all`, `make test`, warning pass
+- ➕ the usage text keeps only `-install | -uninstall` and `-setpasswd`; the other switches are internal (service,
+      helpers) or modifiers (`-multi`, `-config`) that do nothing alone
+- [x] green: `make -j8 all`, `make test`, warning pass
 
 ### Task 4: Remove the reverse-connection core in `vncServer` and `vncClient`
 
 Server client management, client handshake, sockets, `SettingsManager`, README.
 
-- [ ] `vncServer::AddClient` reduced to `AddClient(VSocket*)`; the listener is the only caller; the `auth`/`shared`
+- [x] `vncServer::AddClient` reduced to `AddClient(VSocket*)`; the listener is the only caller; the `auth`/`shared`
       parameters, `m_auth`/`m_shared` and the `m_auth` bypasses go (see decisions)
-- [ ] `InitVersion` is one version exchange with validation: the `REP` loop, `TryReconnect` retry, `Sleep`,
+- [x] `InitVersion` is one version exchange with validation: the `REP` loop, `TryReconnect` retry, `Sleep`,
       `SetProtocolVersion` and the version sentinel removed
-- [ ] removed: repeater/ID handling, reconnect state transfer, the server retry worker with `pThis`,
+- [x] removed: repeater/ID handling, reconnect state transfer, the server retry worker with `pThis`,
       `StopReconnectAll`, `SetOutgoing`, `Set/GetCapability`, `ListAuthClients`/`ListUnauthClients`,
       `VSocket::Resolve*`, `INCOMING_PORT_OFFSET`; the type-17 description in `rfbproto.h` no longer says it is
       unused
-- [ ] `ReverseAuthRequired` removed from `SettingsManager`
-- [ ] kept and unchanged: `VerifyHost`, accept dialog, password rules, both share/priority checks, loopback check,
+- [x] `ReverseAuthRequired` removed from `SettingsManager`
+- [x] kept and unchanged: `VerifyHost`, accept dialog, password rules, both share/priority checks, loopback check,
       handshake/idle timeouts, RFB keepalive, `NotifyClients_InputStateChange`, `CreateConnect`/`Connect`
-- [ ] README "Smaller attack surface" lists outgoing (reverse) connections and repeater ID connections
-- [ ] green: `make -j8 all`, `make test`, warning pass
+- [x] README "Smaller attack surface" lists outgoing (reverse) connections and repeater ID connections
+- ➕ `AuthenticateLegacyClient` picks `rfbVncAuth` or `rfbNoAuth` from the password alone; its
+      `rfbInvalidAuth` abort could no longer happen and went with the `m_auth` term
+- [x] green: `make -j8 all`, `make test`, warning pass
 
 ### Task 5: Remove the cloud thread and iphlpapi
 
 Server, sockets, `SettingsManager`, Makefile.
 
-- [ ] `CloudThread`, its members and the MAC-derived code removed; `cloudServer`/`cloudEnabled` and
+- [x] `CloudThread`, its members and the MAC-derived code removed; `cloudServer`/`cloudEnabled` and
       `MAX_HOST_NAME_LEN` removed from `SettingsManager`
-- [ ] `<iphlpapi.h>` and the two EStats typedefs removed from `vsocket.h`; `-liphlpapi` removed from `SYSLIBS`
-- [ ] `x86_64-w64-mingw32-objdump -p build/mingw64/nxvnc.exe` shows no `IPHLPAPI.DLL` import
-- [ ] green: `make -j8 all`, `make test`, warning pass
-- [ ] move this plan to `docs/plans/completed/`
+- ➕ Only a forward declaration and an unused pointer remained of `CloudThread`. The server constructor still
+      called `generateCode()` and copied its result into `code`, which had no readers. Both are gone.
+- [x] `<iphlpapi.h>` and the two EStats typedefs removed from `vsocket.h`; `-liphlpapi` removed from `SYSLIBS`
+- [x] `x86_64-w64-mingw32-objdump -p build/mingw64/nxvnc.exe` shows no `IPHLPAPI.DLL` import
+- [x] green: `make -j8 all`, `make test`, warning pass
+- [x] move this plan to `docs/plans/completed/`
+
+⚠️ Branch review (revmux `comprehensive`, round 01-initial, 4/4 sources): no findings against the branch. Seven
+pre-existing problems were reported and left for the user to file, none of them caused or widened by this branch
+(Claude and Codex agreed): shutdown deletes pending clients under the accept dialog; disconnect-oldest blacklists
+the incoming viewer; `ConnectPriority` is checked apart from `Authenticated()`; the listener keeps `new_socket`
+after `AddClient`; RDP timer 2 ignores pending clients; `vncAcceptDialog` leaks; the Unicode ClientInit name can
+exceed `infoMsg` in UTF-8.
 
 ## Post-Completion
 
@@ -197,3 +212,16 @@ Windows checks, with logging on:
 9. A user change in the same session (timer 1 `updateUser`): the desktop thread restarts.
 10. Raw TCP client (PowerShell `TcpClient` or `ncat`) to port 5900: sending `REP 000.000\n` closes the connection at
     once; sending nothing closes it after about 30 seconds.
+
+## Tandem
+
+| Task | Writer | Reviewer |
+|------|--------|----------|
+| 1 | codex | claude |
+| 2 | claude | codex |
+| 3 | claude | codex |
+| 4 | claude | codex |
+| 5 | codex | claude |
+
+⚠️ The decision "one commit for each task, directly on main" is replaced for this run: the tasks land as one commit
+each on the branch `remove-reverse-connections-and-sc`, and `finalize` brings them to main.

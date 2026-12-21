@@ -26,7 +26,6 @@
 #define IDD_DOMAIN                      128
 #define IDD_LIST_DLG                    129
 #define IDD_LOGON                       130
-#define IDD_OUTGOING_CONN               132
 #define IDD_PASSWORD                    133
 #define IDD_PATHS                       134
 #define IDD_USER_NAME                   138
@@ -52,8 +51,6 @@
 #define IDC_BUTTON1                     1018
 #define IDC_STARTLOG                    1019
 #define IDC_CHECKIP                     1020
-#define IDC_CAPTION_STATIC              1021
-#define IDC_CHECKBRIDGE                 1023
 #define IDC_PRIM                        1024
 #define IDC_ALLOWUSERSSETTINGS          1025
 #define IDC_CHECK2                      1026
@@ -65,8 +62,6 @@
 #define IDC_CLIENTTEXT                  1041
 #define IDC_COLLABO                     1046
 #define IDC_COMBO1                      1047
-#define IDC_CONNECTION_NUMBER_LABEL     1049
-#define IDC_CONNECTION_NUMBER_STATIC    1050
 #define IDC_CONNECT_BORDER              1051
 #define IDC_CONNECT_CORBA               1052
 #define IDC_CONNECT_SOCK                1054
@@ -103,15 +98,12 @@
 #define IDC_EURO                        1085
 #define IDC_FRAME                       1089
 #define IDC_GAMMAGRAY                   1091
-#define IDC_HOSTNAME_EDIT               1099
-#define IDC_HOSTNAME_STATIC             1100
 #define IDC_HOSTS                       1101
 #define IDC_HOST_ADD                    1102
 #define IDC_HOST_DOWN                   1103
 #define IDC_HOST_EDIT                   1104
 #define IDC_HOST_REMOVE                 1105
 #define IDC_HOST_UP                     1106
-#define IDC_IDCODE                      1107
 #define IDC_IPV6                        1109
 #define IDC_JAP_INPUTS                  1110
 #define IDC_KILL_B                      1111
@@ -162,10 +154,8 @@
 #define IDC_REMOTETEXT_EDIT             1175
 #define IDC_REMOVE_Aero                 1176
 #define IDC_REMOVE_WALLPAPER            1177
-#define IDC_REVERSEAUTH                 1178
 #define IDC_SAVEPASSWORDSECURE          1179
 #define IDC_SCALE                       1180
-#define IDC_SERVICE_COMMANDLINE         1183
 #define IDC_SETMASTER                   1184
 #define IDC_SHOWOPTIONS                 1185
 #define IDC_SINGLE_WINDOW               1186
@@ -212,8 +202,6 @@
 #define IDC_IDLETIME                    1250
 #define IDC_IDLETIMEINPUT               1252
 #define IDC_KINTERVAL                   1253
-#define IDD_FORM_NETWORK                1256
-#define IDD_FORM_Network                1257
 #define IDD_FORM_Clients                1258
 #define IDD_FORM_Misc                   1261
 #define IDD_FORM_input                  1263
@@ -274,13 +262,11 @@
 #define ID_DESKTOP_BITBLT_MEM           32788
 #define ID_DESKTOP_BITBLT_ROOT          32789
 #define ID_DESKTOP_PLANAR_NOTC          32790
-#define ID_FAILED_CONNECT_LISTING_VIEW  32791
 #define ID_FAILED_INIT                  32792
 #define ID_HOME                         32793
 #define ID_KILLCLIENTS                  32794
 #define ID_LISTCLIENTS                  32795
 #define ID_MB1                          32796
-#define ID_MENU_CLOUDCONNECT            32797
 #define ID_NO_CURRENT_USER_ERR          32798
 #define ID_NO_EXIST_INST                32799
 #define ID_NO_OVERRIDE_ERR              32800
@@ -289,8 +275,6 @@
 #define ID_NO_PASSWD_NO_OVERRIDE_WARN   32803
 #define ID_NO_PASSWORD_WARN             32804
 #define ID_ONLINEHELP                   32806
-#define ID_OUTGOING_CONN                32807
-#define ID_OUTGOING_CONNECTION          32808
 #define ID_PROPERTIES                   32811
 #define ID_REBOOTSAFEMODE               32812
 #define ID_REBOOT_FORCE                 32813
@@ -312,7 +296,6 @@
 #define ID_SERV_SUCCESS_REG             32831
 #define ID_SERV_SUCCESS_UNREG           32832
 #define ID_START_SERVICE                32833
-#define ID_TRAY_CLOUDCONNECT            32834
 #define ID_TRAY_DELETESOFTWARECAD       32835
 #define ID_TRAY_ENABLESOFTWARECAD       32836
 #define ID_TRAY_FORCEREBOOT             32837
@@ -327,8 +310,6 @@
 #define ID_WINVNC_WARNIN                32857
 #define ID_WVNC                         32858
 #define ID_CLOSE_SILENT                 32859
-#define ID_COPY_BRIDGE_CODE             32860
-#define ID_TRAY_COPYBRIDGECODE          32861
 #define ID_Menu                         32862
 #define IDS_WINDOWS_XP_SPECIAL_BUILD    32863
 #define IDS_WARNING_CAPTION             32864

@@ -12,8 +12,8 @@
 
 // vncMenu
 
-// Hidden top-level window of the session worker: server notifications,
-// posted connect requests and the end-session broadcasts reach it.
+// Hidden top-level window of the session worker: server notifications
+// and the end-session broadcasts reach it.
 
 class vncMenu;
 

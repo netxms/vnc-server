@@ -11,10 +11,8 @@
 
 #pragma once
 #include "common/inifile.h"
-// The Properties dialog stores up to 1023 characters of [admin] service_commandline.
-#define SERVICE_COMMANDLINE_SIZE 1024
-// Quoted exe, -config "<ini>", service_commandline and the switches
-#define APP_PATH_SIZE   (2 * MAX_PATH + SERVICE_COMMANDLINE_SIZE + 64)
+// Quoted executable and INI paths plus the generated worker switches.
+#define APP_PATH_SIZE   (2 * MAX_PATH + 64)
 
 typedef struct _CPAU_PARAM {
 	DWORD   cbSize;

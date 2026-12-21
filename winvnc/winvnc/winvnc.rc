@@ -32,20 +32,6 @@ IDB_LOGO64              BITMAP                  "res/vnc-1.bmp"
 // Dialog
 //
 
-IDD_OUTGOING_CONN DIALOGEX 0, 0, 223, 88
-STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
-CAPTION "NetXMS VNC Server - Initiate Connection"
-FONT 8, "MS Shell Dlg", 400, 0, 0x1
-BEGIN
-    CTEXT           "",IDC_CAPTION_STATIC,7,6,209,15,NOT WS_VISIBLE
-    LTEXT           "Host name[:port]",IDC_HOSTNAME_STATIC,7,25,80,8,SS_CENTERIMAGE
-    EDITTEXT        IDC_HOSTNAME_EDIT,90,22,121,14,ES_AUTOHSCROLL
-    LTEXT           "ID (ID:123456789)",IDC_CONNECTION_NUMBER_STATIC,7,46,80,8
-    EDITTEXT        IDC_IDCODE,90,43,121,14,ES_AUTOHSCROLL
-    DEFPUSHBUTTON   "OK",IDOK,105,67,50,14
-    PUSHBUTTON      "Cancel",IDCANCEL,161,67,50,14
-END
-
 IDD_ACCEPT_CONN DIALOGEX 0, 0, 186, 95
 STYLE DS_SYSMODAL | DS_SETFONT | DS_MODALFRAME | DS_SETFOREGROUND | DS_3DLOOK | DS_FIXEDSYS | DS_CENTER | WS_POPUP | WS_VISIBLE | WS_CAPTION
 EXSTYLE WS_EX_TOPMOST
@@ -70,21 +56,6 @@ END
 #ifdef APSTUDIO_INVOKED
 GUIDELINES DESIGNINFO
 BEGIN
-    IDD_OUTGOING_CONN, DIALOG
-    BEGIN
-        LEFTMARGIN, 7
-        RIGHTMARGIN, 216
-        VERTGUIDE, 7
-        VERTGUIDE, 50
-        VERTGUIDE, 55
-        VERTGUIDE, 185
-        VERTGUIDE, 190
-        TOPMARGIN, 6
-        BOTTOMMARGIN, 81
-        HORZGUIDE, 20
-        HORZGUIDE, 49
-    END
-
     IDD_ACCEPT_CONN, DIALOG
     BEGIN
         LEFTMARGIN, 7
@@ -133,11 +104,6 @@ IDC_CURSOR3             CURSOR                  "res/cursor3.cur"
 //
 // AFX_DIALOG_LAYOUT
 //
-
-IDD_OUTGOING_CONN AFX_DIALOG_LAYOUT
-BEGIN
-    0
-END
 
 IDD_ACCEPT_CONN AFX_DIALOG_LAYOUT
 BEGIN
@@ -210,7 +176,6 @@ BEGIN
     ID_DESKTOP_BITBLT_MEM   "vncDesktop: Memory device doesn't support GetDIBits\nNetXMS VNC Server cannot be used with this graphics device driver"
     ID_DESKTOP_BITBLT_ROOT  "vncDesktop: Root device doesn't support BitBlt\nNetXMS VNC Server cannot be used with this graphics device driver"
     ID_DESKTOP_PLANAR_NOTC  "vncDesktop: Current display is PLANAR, not CHUNKY!\nNetXMS VNC Server cannot be used with this graphics device driver"
-    ID_FAILED_CONNECT_LISTING_VIEW "Failed to connect to listening VNC Viewer"
     ID_FAILED_INIT          "Failed to initialize the socket system"
     ID_MB1                  "MB1"
     ID_NO_CURRENT_USER_ERR  "The NetXMS VNC Server settings for the current user are unavailable at present."
@@ -275,7 +240,6 @@ BEGIN
     ID_NO_PASSWD_NO_OVERRIDE_WARN 
                             "WARNING: This machine has been preconfigured to allow unauthenticated\nconnections to be accepted and to prevent users from enabling authentication."
     ID_NO_PASSWORD_WARN     "WARNING: Running NetXMS VNC Server without setting a password is a dangerous security risk!\nUntil you set a password, NetXMS VNC Server will not accept incoming connections."
-    ID_OUTGOING_CONNECTION  "Outgoing Connection"
 END
 
 STRINGTABLE

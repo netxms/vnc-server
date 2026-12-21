@@ -127,7 +127,7 @@ public:
 	friend class vncClientUpdateThread;
 
 	// Init
-	virtual BOOL Init(vncServer *server, VSocket *socket, BOOL auth, BOOL shared, vncClientId newid);
+	virtual BOOL Init(vncServer *server, VSocket *socket, vncClientId newid);
 
 	// Kill
 	// The server uses this to close the client socket, causing the
@@ -210,9 +210,6 @@ public:
 	virtual void EnableJap(bool enable) {m_jap = enable;};
 	virtual void ForceCursorShape(bool enable) { m_ForceCursorShape = enable; };
 	virtual void EnableUnicode(bool enable) {m_unicode = enable;};
-	virtual void SetCapability(int capability) {m_capability = capability;};
-
-	virtual int GetCapability() {return m_capability;};
 	virtual const char *GetClientNameName();
 	const char* GetClientNameAddress();
 	virtual vncClientId GetClientId() {return m_id;};
@@ -238,8 +235,6 @@ public:
 	virtual bool IsUltraEncoding() {return m_encodemgr.IsUltraEncoding();};
 	virtual bool IsUltra2Encoding() {return m_encodemgr.IsUltra2Encoding();};
 	virtual bool IsEncoderSet() { return m_encodemgr.IsEncoderSet(); };
-	void SetProtocolVersion(rfbProtocolVersionMsg *protocolMsg);
-	void SetOutgoing(bool outgoing) {m_outgoing = outgoing;};
 	void Clear_Update_Tracker();
 	void TriggerUpdate();
 	void UpdateCursorShape();
@@ -247,43 +242,6 @@ public:
 	DWORD getTiming() {return m_timing;}
 	bool forceBlacklist;
 	bool authAttempted;
-
-	// adzm 2009-07-05 - repeater IDs
-	void SetRepeaterID(char* szid)
-	{
-		if (m_szRepeaterID) {
-			free(m_szRepeaterID);
-		}
-
-		m_szRepeaterID = NULL;
-
-		if (szid != NULL && strlen(szid) > 0) {
-			m_szRepeaterID = _strdup(szid);
-		}
-	};
-	char* GetRepeaterID() {return m_szRepeaterID;};
-
-	// adzm 2009-08-02
-	void SetHost(char* szHost)
-	{
-		if (m_szHost) {
-			free(m_szHost);
-		}
-
-		m_szHost = NULL;
-
-		if (szHost != NULL && strlen(szHost) > 0) {
-			m_szHost = _strdup(szHost);
-		}
-	};
-	char* GetHost() {return m_szHost;};
-
-	void SetHostPort(int port) {
-		m_hostPort = port;
-	};
-	int GetHostPort() {
-		return m_hostPort;
-	};
 
     void SendServerStateUpdate(CARD32 state, CARD32 value);
 	void RequestInputStateUpdate();
@@ -395,7 +353,6 @@ public:
 	BOOL			m_NewSWUpdateWaiting;
 	// Socket thread only: NotifyUpdate also serves the desktop thread's synthetic requests.
 	bool			m_firstUpdateRequest = true;
-	rfbProtocolVersionMsg ProtocolVersionMsg;
 	//Timer Sendtimer;
 	//int roundrobin_counter;
 	//int timearray[rfbEncodingZRLE+1][31];
@@ -406,7 +363,6 @@ public:
 	void SetHasMouse(bool has_mouse);
 	bool ask_mouse;
 	bool sendingUpdate;
-	bool		m_Autoreconnect;
 	// The socket
 	VSocket			*m_socket;
 
@@ -423,7 +379,6 @@ protected:
 	bool			m_ForceCursorShape;
 	bool			m_unicode;
 	bool			m_supportsHighResolutionWheel;
-	int				m_capability;
 	vncClientId		m_id;
 	long			m_lConnectTime;
 
@@ -439,12 +394,6 @@ protected:
 
 	// The client thread
 	vncClientThread	*m_thread_ClientThread;
-
-	// adzm 2009-07-05
-	char*			m_szRepeaterID;
-	// adzm 2009-08-02
-	char*			m_szHost;
-	int				m_hostPort;
 
 
 	// Count to indicate whether updates, clipboards, etc can be sent
@@ -517,7 +466,6 @@ protected:
     bool        m_wants_KeepAlive;
 	bool		m_session_supported;
 	bool		m_initial_update;
-	bool		m_outgoing;
 };
 
 
@@ -531,9 +479,7 @@ public:
 	// Init
 	virtual BOOL Init(vncClient *client,
 		vncServer *server,
-		VSocket *socket,
-		BOOL auth,
-		BOOL shared);
+		VSocket *socket);
 
 	// Sub-Init routines
 	virtual BOOL InitVersion();
@@ -543,7 +489,6 @@ public:
 	virtual BOOL AuthenticateLegacyClient();
 
 	BOOL AuthVnc(std::string& auth_message);
-	BOOL AuthSCPrompt(std::string& auth_message); // adzm 2010-10
 
 	BOOL FilterClients_Blacklist();
 	BOOL FilterClients_Ask_Permission();
@@ -554,15 +499,9 @@ public:
 
 	// adzm 2010-08
 	virtual bool InitSocket();
-	virtual bool TryReconnect();
 
 	// The main thread function
 	virtual void run();
-	bool m_autoreconnectcounter_quit;
-
-	UINT m_AutoReconnectPort;
-	char m_szAutoReconnectAdr[255];
-	char m_szAutoReconnectId[MAX_PATH];
 	bool m_deleted;
 
 protected:
@@ -571,8 +510,6 @@ protected:
 	VSocket *m_socket;
 	vncServer *m_server;
 	vncClient *m_client;
-	BOOL m_auth;
-	BOOL m_shared;
 	int m_major;
 	int m_minor;
 	PtrInjectTouchInput InjectTouchInputUVNC;

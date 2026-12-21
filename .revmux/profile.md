@@ -43,6 +43,6 @@
   IPC names, `nxvnc.*` window messages. Source files, dirs, classes and resource IDs keep their upstream names
   (`winvnc/`, `UltraVNCService.*`, `IDI_WINVNC`) so upstream fixes can be cherry-picked.
 - Viewer-protocol names stay: `!UVNCDIR-`, `!UVNCPFT-`, the Ultra encodings and `rfbUltraVNC*` constants.
-- `-sc_exit`/`-sc_prompt` stay without SC_20. The session list stays for now.
+- The session list stays for now.
 - One commit for each change directly on `main`. Plans in `docs/plans/completed/` are never edited.
 - Comments only where something is unexpected; missing comments are not a finding.

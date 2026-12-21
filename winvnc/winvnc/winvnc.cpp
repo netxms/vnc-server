@@ -54,9 +54,6 @@ char configFile[MAX_PATH] = { 0 };
 int configfileskip = 0;
 char winvncFolder[MAX_PATH];
 
-//adzm 2009-06-20
-char* g_szRepeaterHost = NULL;
-
 // sf@2007 - New shutdown order handling stuff (with uvnc_service)
 bool			fShutdownOrdered = false;
 static HANDLE		hShutdownEvent = NULL;
@@ -64,27 +61,11 @@ MMRESULT			mmRes;
 
 void WRITETOLOG(char *szText, int size, DWORD *byteswritten, void *);
 
-//// Handle Old PostAdd message
-bool PostAddAutoConnectClient_bool=false;
-bool PostAddNewClient_bool=false;
-bool PostAddAutoConnectClient_bool_null=false;
-bool PostAddConnectClient_bool=false;
-bool PostAddConnectClient_bool_null=false;
-bool PostAddNewRepeaterClient_bool=false;
-
-char pszId_char[20];
-VCard32 address_vcard4;
-in6_addr address_in6;
-VCard32 address_vcard;
-int port_int;
-
 
 // [v1.0.2-jp1 fix] Load resouce from dll
 HINSTANCE	hInstResDLL;
 
 
-//HACK to use name in autoreconnect from service with dyn dns
-char dnsname[255];
 extern bool PreConnect;
 // UltraVNC Server winvnc.exe will also be used for helper exe
 // This allow us to minimize the number of seperate exe
@@ -300,10 +281,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine2
 			FreeLibrary(hUser32);
 		if (hSHCore)
 			FreeLibrary(hSHCore);
-		bool Injected_autoreconnect = false;
 		settings->Initialize(configFile);
-		settings->setScExit(false);
-		settings->setScPrompt(false);
 		setbuf(stderr, 0);
 
 		// Note: Language DLL and localization already loaded early in WinMain
@@ -559,20 +537,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine2
 				UltraVNCService::start_service(szCmdLine);
 				return return2(0);
 			}
-			if (strncmp(&szCmdLine[i], winvncSCexit, strlen(winvncSCexit)) == 0)
-			{
-				settings->setScExit(true);
-				i += strlen(winvncSCexit);
-				continue;
-			}
-
-			if (strncmp(&szCmdLine[i], winvncSCprompt, strlen(winvncSCprompt)) == 0)
-			{
-				settings->setScPrompt(true);
-				i += strlen(winvncSCprompt);
-				continue;
-			}
-
 			if (strncmp(&szCmdLine[i], winvncmulti, strlen(winvncmulti)) == 0)
 			{
 				allowMultipleInstances = true;
@@ -580,313 +544,6 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PSTR szCmdLine2
 				continue;
 			}
 			
-			if (strncmp(&szCmdLine[i], winvncStopReconnect, strlen(winvncStopReconnect)) == 0)
-			{
-				i += strlen(winvncStopReconnect);
-				postHelper::PostAddStopConnectClientAll();
-				continue;
-			}
-
-			if (strncmp(&szCmdLine[i], winvncAutoReconnect, strlen(winvncAutoReconnect)) == 0)
-			{
-				// Note that this "autoreconnect" param MUST be BEFORE the "connect" one
-				// on the command line !
-				// wa@2005 -- added support for the AutoReconnectId
-				i += strlen(winvncAutoReconnect);
-				Injected_autoreconnect = true;
-				size_t start, end;
-				char* pszId = NULL;
-				start = i;
-				// skip any spaces and grab the parameter
-				while (szCmdLine[start] <= ' ' && szCmdLine[start] != 0) start++;
-
-				if (strncmp(&szCmdLine[start], winvncAutoReconnectId, strlen(winvncAutoReconnectId)) == 0)
-				{
-					end = start;
-					while (szCmdLine[end] > ' ') end++;
-
-					if (end - start > 0)
-					{
-
-						pszId = new char[end - start + 1];
-
-						strncpy_s(pszId, end - start + 1, &(szCmdLine[start]), end - start);
-						pszId[end - start] = 0;
-						pszId = _strupr(pszId);
-					}
-					//multiple spaces between autoreconnect and id
-					i = end;
-				}// end of condition we found the ID: parameter
-
-				// NOTE:  id must be NULL or the ID:???? (pointer will get deleted when message is processed)
-				// We can not contact a runnning service, permissions, so we must store the settings
-				// and process until the vncmenu has been started
-
-				if (!postHelper::PostAddAutoConnectClient(pszId))
-				{
-					PostAddAutoConnectClient_bool = true;
-					if (pszId == NULL)
-					{
-						PostAddAutoConnectClient_bool_null = true;
-						PostAddAutoConnectClient_bool = false;
-					}
-					else
-					{
-						strcpy_s(pszId_char, pszId);
-						//memory leak fix
-						delete[] pszId; pszId = NULL;
-					}
-				}
-				if (pszId != NULL) delete[] pszId; pszId = NULL;
-				continue;
-			}
-
-			if (strncmp(&szCmdLine[i], winvncReconnectId, strlen(winvncReconnectId)) == 0)
-			{
-				i += strlen("-");
-				size_t start, end;
-				char* pszId = NULL;
-				start = i;
-				end = start;
-				while (szCmdLine[end] > ' ') end++;
-				if (end - start > 0)
-				{
-					pszId = new char[end - start + 1];
-					if (pszId != 0)
-					{
-						strncpy_s(pszId, end - start + 1, &(szCmdLine[start]), end - start);
-						pszId[end - start] = 0;
-						pszId = _strupr(pszId);
-					}
-				}
-				i = end;
-				if (!postHelper::PostAddConnectClient(pszId))
-				{
-					PostAddConnectClient_bool = true;
-					if (pszId == NULL)
-					{
-						PostAddConnectClient_bool_null = true;
-						PostAddConnectClient_bool = false;
-					}
-					else
-					{
-						strcpy_s(pszId_char, pszId);
-						//memory leak fix
-						delete[] pszId; pszId = NULL;
-					}
-				}
-				if (pszId != NULL) delete[] pszId; pszId = NULL;
-				continue;
-			}
-
-			if (strncmp(&szCmdLine[i], winvncConnect, strlen(winvncConnect)) == 0)
-			{
-				if (!Injected_autoreconnect)
-				{
-					postHelper::PostAddStopConnectClient();
-				}
-				// Add a new client to an existing copy of winvnc
-				i += strlen(winvncConnect);
-
-				// First, we have to parse the command line to get the filename to use
-				size_t start, end;
-				start = i;
-				while (szCmdLine[start] <= ' ' && szCmdLine[start] != 0) start++;
-				end = start;
-				while (szCmdLine[end] > ' ') end++;
-
-				// Was there a hostname (and optionally a port number) given?
-				if (end - start > 0)
-				{
-					char* name = new char[end - start + 1];
-					char* name2 = new char[end - start + 1];
-					if (name != 0) {
-						strncpy_s(name, end - start + 1, &(szCmdLine[start]), end - start);
-						name[end - start] = 0;
-						strcpy_s(name2, end - start + 1, name);
-						//detect braceletes in IPv6 address or remove port number from name
-						char* bs = strchr(name, '[');
-						char* be = strchr(name, ']');
-						if (bs && be) {
-							strncpy_s(name2, end - start + 1, be + 1, strlen(be));
-							*be = '\0';
-							strcpy_s(name, end - start + 1, bs + 1);
-						}
-						else {
-							char* portp = strchr(name, ':');
-							if (portp) {
-								*portp++ = '\0';
-							}
-						}
-						int port = INCOMING_PORT_OFFSET;
-						char* portp = strchr(name2, ':');
-						if (portp) {
-							*portp++ = '\0';
-							if (*portp == ':') {
-								port = atoi(++portp);	// Port number after "::"
-							}
-							else {
-								port = atoi(portp);	// Display number after ":"
-							}
-						}
-						delete[] name2;
-						vnclog.Print(LL_STATE, VNCLOG("test... %s %d\n"), name, port);
-						strcpy_s(dnsname, name);
-						if (settings->getIPV6()) {
-							in6_addr address;
-							memset(&address, 0, sizeof(address));
-							if (VSocket::Resolve6(name, &address))
-							{
-								vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient III \n"));
-								if (!postHelper::PostAddNewClientInit6(&address, port))
-								{
-									PostAddNewClient_bool = true;
-									port_int = port;
-									address_in6 = address;
-								}
-							}
-							else
-							{
-								//ask for host,port
-								PostAddNewClient_bool = true;
-								port_int = 0;
-								memset(&address_in6, 0, sizeof(address_in6));
-								Sleep(2000);
-								delete[] name;
-								return return2(0);
-							}
-							if (port_int == 0)
-							{
-								VCard32 address = VSocket::Resolve4(name);
-								if (address != 0) {
-									// Post the IP address to the server
-									// We can not contact a runnning service, permissions, so we must store the settings
-									// and process until the vncmenu has been started
-									vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient III \n"));
-									if (!postHelper::PostAddNewClientInit4(address, port))
-									{
-										PostAddNewClient_bool = true;
-										port_int = port;
-										address_vcard4 = address;
-									}
-								}
-								else
-								{
-									//ask for host,port
-									PostAddNewClient_bool = true;
-									port_int = 0;
-									address_vcard4 = 0;
-									Sleep(2000);
-									delete[] name;
-									return return2(0);
-								}
-							}
-
-							delete[] name;
-					}
-					else {
-						VCard32 address = VSocket::Resolve(name);
-						delete[] name;
-						if (address != 0) {
-							// Post the IP address to the server
-							// We can not contact a runnning service, permissions, so we must store the settings
-							// and process until the vncmenu has been started
-							vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient III \n"));
-							if (!postHelper::PostAddNewClientInit(address, port))
-							{
-								PostAddNewClient_bool = true;
-								port_int = port;
-								address_vcard = address;
-							}
-						}
-						else
-						{
-							//ask for host,port
-							PostAddNewClient_bool = true;
-							port_int = 0;
-							address_vcard = 0;
-							Sleep(2000);
-							//Beep(200,1000);
-							return return2(0);
-						}
-					}
-					}
-					i = end;
-					continue;
-				}
-				else
-				{
-					// Tell the server to show the Add New Client dialog
-					// We can not contact a runnning service, permissions, so we must store the settings
-					// and process until the vncmenu has been started
-					vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient IIII\n"));
-					if (settings->getIPV6()) {
-						if (!postHelper::PostAddNewClient4(0, 0))
-						{
-							PostAddNewClient_bool = true;
-							port_int = 0;
-							memset(&address_in6, 0, sizeof(address_in6));
-						}
-					} 
-					else {
-						if (!postHelper::PostAddNewClient(0, 0))
-						{
-							PostAddNewClient_bool = true;
-							port_int = 0;
-							address_vcard = 0;
-						}
-					}
-				}
-				continue;
-			}
-
-
-			//adzm 2009-06-20
-			if (strncmp(&szCmdLine[i], winvncRepeater, strlen(winvncRepeater)) == 0)
-			{
-				// set the default repeater host
-				i += strlen(winvncRepeater);
-
-				// First, we have to parse the command line to get the host to use
-				size_t start, end;
-				start = i;
-				while (szCmdLine[start] <= ' ' && szCmdLine[start] != 0) start++;
-				end = start;
-				while (szCmdLine[end] > ' ') end++;
-
-				// Was there a hostname (and optionally a port number) given?
-				if (end - start > 0)
-				{
-					if (g_szRepeaterHost) {
-						delete[] g_szRepeaterHost;
-						g_szRepeaterHost = NULL;
-					}
-					g_szRepeaterHost = new char[end - start + 1];
-					if (g_szRepeaterHost != 0) {
-						strncpy_s(g_szRepeaterHost, end - start + 1, &(szCmdLine[start]), end - start);
-						g_szRepeaterHost[end - start] = 0;
-
-						// We can not contact a runnning service, permissions, so we must store the settings
-						// and process until the vncmenu has been started
-						vnclog.Print(LL_INTERR, VNCLOG("PostAddNewRepeaterClient I\n"));
-						if (!postHelper::PostAddNewRepeaterClient())
-						{
-							PostAddNewRepeaterClient_bool = true;
-							port_int = 0;
-							if (settings->getIPV6()) {
-								address_vcard4 = 0;
-								memset(&address_in6, 0, sizeof(address_in6));
-							}
-							else 
-								address_vcard = 0;
-						}
-					}
-					i = end;
-					continue;
-				}
-				continue;
-			}
-
 			// Either the user gave the -help option or there is something odd on the cmd-line!
 
 			// Show the usage dialog
@@ -974,34 +631,6 @@ DWORD WINAPI imp_desktop_thread(LPVOID lpParam)
 		PostQuitMessage(0);
 	}
 
-	// This is a good spot to handle the old PostAdd messages
-	if (PostAddAutoConnectClient_bool)
-		postHelper::PostAddAutoConnectClient( pszId_char );
-	if (PostAddAutoConnectClient_bool_null)
-		postHelper::PostAddAutoConnectClient( NULL );
-
-	if (PostAddConnectClient_bool)
-		postHelper::PostAddConnectClient( pszId_char );
-	if (PostAddConnectClient_bool_null)
-		postHelper::PostAddConnectClient( NULL );
-
-	if (PostAddNewClient_bool)
-	{
-		PostAddNewClient_bool=false;
-		vnclog.Print(LL_INTERR, VNCLOG("PostAddNewClient IIIII\n"));
-		if (settings->getIPV6()) 
-			postHelper::PostAddNewClient6(&address_in6, port_int);
-		else
-			postHelper::PostAddNewClient(address_vcard, port_int);
-
-	}
-	//adzm 2009-06-20
-	if (PostAddNewRepeaterClient_bool)
-	{
-		PostAddNewRepeaterClient_bool=false;
-		vnclog.Print(LL_INTERR, VNCLOG("PostAddNewRepeaterClient II\n"));
-		postHelper::PostAddNewRepeaterClient();
-	}
 	// Drain queued input before blocking. PeekMessage can mark further input
 	// as already seen, and MsgWaitForMultipleObjects wakes only for new input.
 	MSG msg;
@@ -1098,12 +727,6 @@ int WinVNCAppMain()
 
 	if (hShutdownEvent)CloseHandle(hShutdownEvent);
 	vnclog.Print(LL_STATE, VNCLOG("################## SHUTING DOWN SERVER ####################\n"));
-
-	//adzm 2009-06-20
-	if (g_szRepeaterHost) {
-		delete[] g_szRepeaterHost;
-		g_szRepeaterHost = NULL;
-	}
 
 	VNC_OSVersion::releaseInstance();
 	return 1;

@@ -9,7 +9,7 @@ Report issues at [github.com/netxms/vnc-server](https://github.com/netxms/vnc-se
 ## Differences from UltraVNC
 
 - **Server only.** The viewer, the repeater, the single-click server (SC) and the HTTP server with noVNC are removed.
-- **Smaller attack surface.** MS-Logon, the DSM encryption plugin loader, SchannelTLS, the UDP echo listener, text chat, file uploads and downloads, and portable mode are removed.
+- **Smaller attack surface.** MS-Logon, the DSM encryption plugin loader, SchannelTLS, the UDP echo listener, text chat, file uploads and downloads, portable mode, the single-click prompt, outgoing (reverse) connections and repeater ID connections are removed.
 - **One screen capture path.** The server captures with in-process DXGI Desktop Duplication and uses GDI polling as the fallback. The mirror drivers, the hooks, the external `ddengine64.dll` and the virtual display are removed.
 - **Blank screen.** The server can blank the screen when a viewer connects. The blank screen can show a logo and text in any script, including right-to-left text.
 - **Separate settings app.** An elevated app edits the settings. The service worker that runs as SYSTEM has no settings window. The app applies new settings without stopping the service.

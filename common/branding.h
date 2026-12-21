@@ -22,7 +22,6 @@
 #define NXVNC_INSTANCE_MUTEX "nxvnc_instance"
 // Global, so setup sees an app open in any session.
 #define NXVNC_SETTINGS_MUTEX "Global\\nxvnc_settings"
-#define NXVNC_WINDOW_MESSAGE(name) "nxvnc." name
 
 #define NXVNC_TRAY_CLASS "nxvnc tray icon"
 #define NXVNC_DESKTOP_SINK_CLASS "nxvnc desktop sink"
