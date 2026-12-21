@@ -478,7 +478,7 @@ HWND LayeredWindows::create_black_window(void)
     wndClass.lpszClassName = NXVNC_BLACKSCREEN_CLASS;
     RegisterClassEx(&wndClass);
 
-    HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW, NXVNC_BLACKSCREEN_CLASS, NXVNC_BLACKSCREEN_CLASS,
+    HWND hwnd = CreateWindowEx(WS_EX_TOOLWINDOW | WS_EX_TOPMOST | WS_EX_NOACTIVATE, NXVNC_BLACKSCREEN_CLASS, NXVNC_BLACKSCREEN_CLASS,
         WS_POPUP | WS_CLIPSIBLINGS | WS_CLIPCHILDREN,
         GetSystemMetrics(SM_XVIRTUALSCREEN), GetSystemMetrics(SM_YVIRTUALSCREEN),
         GetSystemMetrics(SM_CXVIRTUALSCREEN), GetSystemMetrics(SM_CYVIRTUALSCREEN),
@@ -505,9 +505,9 @@ HWND LayeredWindows::create_black_window(void)
 
     if (pSetLayeredWindowAttributes != NULL) {
 #ifndef _X64
-        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST);
+        SetWindowLong(hwnd, GWL_EXSTYLE, GetWindowLong(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
 #else
-        SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST);
+        SetWindowLongPtr(hwnd, GWL_EXSTYLE, GetWindowLongPtr(hwnd, GWL_EXSTYLE) | WS_EX_LAYERED | WS_EX_TRANSPARENT);
 #endif
         pSetLayeredWindowAttributes(hwnd, RGB(255, 255, 255), 255, LWA_ALPHA);
     }
@@ -559,9 +559,9 @@ DWORD WINAPI LayeredWindows::BlackWindow(LPVOID lpParam)
         }
     }
     if (window != NULL) {
-        // Outside the lock: activation can wait on another thread. A close posted
+        // Outside the lock: ShowWindow can wait on another thread. A close posted
         // from now on is handled by the loop below.
-        ShowWindow(window, SW_SHOWNORMAL);
+        ShowWindow(window, SW_SHOWNOACTIVATE);
         MSG msg;
         while (GetMessage(&msg, 0, 0, 0) != 0)
         {
