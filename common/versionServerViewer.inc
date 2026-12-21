@@ -10,7 +10,7 @@
 
 
 #define APS_MAJORNUMBER          1
-#define APS_MINORNUMBER          0
+#define APS_MINORNUMBER          1
 #define APS_BUILDNUMBER          0
 #define APS_MODIFICATIONNUMBER   0
 #define APS_DATEYEAR          2026
