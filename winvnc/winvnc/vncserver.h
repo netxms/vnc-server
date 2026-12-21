@@ -37,7 +37,8 @@ class vncServer;
 
 // Includes
 #include "stdhdrs.h"
-#include <omnithread.h>
+#include <mutex>
+#include <condition_variable>
 #include <list>
 #include <thread>
 #include <string>
@@ -126,9 +127,11 @@ public:
 	void initialCapture_done();
 
 	// Lock to protect the client list from concurrency - lock when reading/updating client list
-	omni_mutex			m_clientsLock;
-	omni_mutex			m_clientsLockBlackList;
-	omni_mutex			m_clientsLock_notifyList;
+	// Recursive: Authenticated can delete the desktop with the lock held, and
+	// ~vncDesktop notifies the clients, which locks it again.
+	std::recursive_mutex	m_clientsLock;
+	std::mutex			m_clientsLockBlackList;
+	std::mutex			m_clientsLock_notifyList;
 
 	UINT				m_port;
 	int					m_autocapt;
@@ -149,7 +152,7 @@ public:
 	// adzm - 2010-07 - Extended clipboard
 	//virtual void UpdateClipText(const char* text);
 	virtual void UpdateClipTextEx(HWND hwndOwner, vncClient* excludeClient = NULL);
-	virtual void UpdatePalette(bool lock);
+	virtual void UpdatePalette();
 	virtual void UpdateLocalFormat(bool lock);
 
 	void RefreshLocalInputBlock();
@@ -296,9 +299,9 @@ protected:
 	vncClient			*m_clientmap[MAX_CLIENTS];
 	vncClientId			m_nextid;
 
-	omni_mutex			m_desktopLock;
+	std::mutex			m_desktopLock;
 	// Signal set when a client removes itself
-	omni_condition		*m_clientquitsig;
+	std::condition_variable_any	m_clientquitsig;
 	// Set of windows to send notifications to
 	vncNotifyList		m_notifyList;
 

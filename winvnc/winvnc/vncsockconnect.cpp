@@ -18,24 +18,30 @@
 #include "vsocket.h"
 #include "vncsockconnect.h"
 #include "vncserver.h"
-#include <omnithread.h>
+#include <thread>
+#include <system_error>
 #include "SettingsManager.h"
 
 // The function for the spawned thread to run
-class vncSockConnectThread : public omni_thread
+class vncSockConnectThread
 {
 public:
+	virtual ~vncSockConnectThread() = default;
+
 	// Init routine
 	virtual BOOL Init(VSocket *socket, vncServer *server);
 
 	// Code to be executed by the thread
-	virtual void *run_undetached(void * arg);
+	virtual void run();
+
+	void join() { m_thread.join(); }
 
 	// Fields used internally
 	BOOL		m_shutdown;
 protected:
 	VSocket		*m_socket;
 	vncServer	*m_server;
+	std::thread	m_thread;
 };
 
 // Method implementations
@@ -49,13 +55,19 @@ BOOL vncSockConnectThread::Init(VSocket *socket, vncServer *server)
 
 	// Start the thread
 	m_shutdown = FALSE;
-	start_undetached();
+	try {
+		m_thread = std::thread(&vncSockConnectThread::run, this);
+	}
+	catch (const std::system_error& e) {
+		vnclog.Print(LL_INTERR, VNCLOG("failed to start listener thread: %s\n"), e.what());
+		return FALSE;
+	}
 
 	return TRUE;
 }
 
 // Code to be executed by the thread
-void *vncSockConnectThread::run_undetached(void * arg)
+void vncSockConnectThread::run()
 {
 	// Go into a loop, listening for connections on the given socket
 	VSocket* new_socket = NULL;
@@ -85,8 +97,6 @@ void *vncSockConnectThread::run_undetached(void * arg)
 		delete new_socket;
 
 	vnclog.Print(LL_STATE, VNCLOG("quitting socket connection thread\n"));
-
-	return NULL;
 }
 
 // The vncSockConnect class implementation
@@ -106,7 +116,7 @@ vncSockConnect::~vncSockConnect()
     {
 	// *** This is a hack to force the listen thread out of the accept call,
 	// because Winsock accept semantics are broken
-	((vncSockConnectThread *)m_thread)->m_shutdown = TRUE;
+	m_thread->m_shutdown = TRUE;
 
 	VSocket socket;
 	if (settings->getIPV6()) {
@@ -119,8 +129,8 @@ vncSockConnect::~vncSockConnect()
 	}
 	socket.Close();
 
-	void *returnval;
-	m_thread->join(&returnval);
+	m_thread->join();
+	delete m_thread;
 	m_thread = NULL;
 
 	m_socket.Close();
@@ -151,10 +161,14 @@ BOOL vncSockConnect::Init(vncServer *server, UINT port)
 	}
 	// Create the new thread
 	m_thread = new vncSockConnectThread;
-	if (m_thread == NULL)
-		return FALSE;
 
 	// And start it running
-	return ((vncSockConnectThread *)m_thread)->Init(&m_socket, server);
+	if (!m_thread->Init(&m_socket, server)) {
+		delete m_thread;
+		m_thread = NULL;
+		m_socket.Close();
+		return FALSE;
+	}
+	return TRUE;
 }
 

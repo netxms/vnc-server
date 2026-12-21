@@ -48,16 +48,17 @@ vncDesktopThread::Init(vncDesktop *desktop, vncServer *server)
 	m_server = server;
 	m_desktop = desktop;
 	m_returnset = FALSE;
-	m_returnsig = new omni_condition(&m_returnLock);
-	// Start the thread
-	start_undetached();
+	try {
+		m_thread = std::thread(&vncDesktopThread::run, this);
+	}
+	catch (const std::system_error& e) {
+		vnclog.Print(LL_INTERR, VNCLOG("failed to start desktop thread: %s\n"), e.what());
+		return ERROR_DESKTOP_NO_DESKTOPTHREAD;
+	}
 	// Wait for the thread to let us know if it failed to init
-	{	omni_mutex_lock l(m_returnLock,71);
-
-		while (!m_returnset)
-		{
-			m_returnsig->wait();
-		}
+	{
+		std::unique_lock l(m_returnLock);
+		m_returnsig.wait(l, [this] { return m_returnset; });
 	}
 	if (m_return!=0) 
     {
@@ -69,10 +70,10 @@ vncDesktopThread::Init(vncDesktop *desktop, vncServer *server)
 void
 vncDesktopThread::ReturnVal(DWORD result)
 {
-	omni_mutex_lock l(m_returnLock,72);
+	std::lock_guard l(m_returnLock);
 	m_returnset = TRUE;
 	m_return = result;
-	m_returnsig->signal();
+	m_returnsig.notify_one();
 }
 
 static int old_inputDesktopSelected;
@@ -117,7 +118,7 @@ bool vncDesktopThread::handle_display_change(rfb::Region2D& rgncache, rfb::Simpl
 		{
 			if (XRichCursorEnabled) m_server->UpdateCursorShape();
 			/// We lock all buffers,,and also back the client thread update mechanism
-			omni_mutex_lock l(m_desktop->m_update_lock,273);
+			std::lock_guard l(m_desktop->m_update_lock);
 			// We remove all queue updates from the tracker
 			m_server->Clear_Update_Tracker();
 			// Also clear the current updates
@@ -215,11 +216,7 @@ bool vncDesktopThread::handle_display_change(rfb::Region2D& rgncache, rfb::Simpl
 					if (memcmp(&m_desktop->m_scrinfo.format, &oldscrinfo.format, sizeof(rfbPixelFormat)) != 0)
 						{
 							vnclog.Print(LL_INTERR, VNCLOG("Format changed\n"));
-							m_server->UpdatePalette(false); // changed no lock ok
-							// UpdateLocalFormat without updatelock can cause stuck in m_signal->wait(), because not returning from mutex->lock()
-							// the synchonisation of EnableUpdates(TRUE|FALSE) does not work without getting the UpdateLock.
-							// This is a weakness in the VNC Server implementation
-							// We had the problem on Windows XP, running in a virtual machine of Windows 7 VirtualBox.
+							m_server->UpdatePalette();
 							m_server->UpdateLocalFormat(true); // Must have the update lock
 						}
 
@@ -264,8 +261,8 @@ DWORD WINAPI ThreadCheckCursorUpdates(LPVOID lpParam)
 
 
 
-void *
-vncDesktopThread::run_undetached(void *arg)
+void
+vncDesktopThread::run()
 {		
 	//*******************************************************
 	// INIT
@@ -285,7 +282,7 @@ vncDesktopThread::run_undetached(void *arg)
 		if (m_desktop->m_input_desktop)
 			CloseDesktop(m_desktop->m_input_desktop);
 		ReturnVal(startup_error);
-		return NULL;
+		return;
 	}
 	// Succeeded to initialise ok
 	ReturnVal(0);	
@@ -415,7 +412,7 @@ vncDesktopThread::run_undetached(void *arg)
 
 		bool updatewanted;
 		{
-			omni_mutex_lock l(m_desktop->m_update_lock, 274);
+			std::lock_guard l(m_desktop->m_update_lock);
 			updatewanted = m_desktop->m_server->UpdateWanted() || !initialupdate;
 		}
 		// A seeding or recovering source must reach its deadlines also while nobody wants updates.
@@ -439,7 +436,7 @@ vncDesktopThread::run_undetached(void *arg)
 		}
 
 		{
-			omni_mutex_lock l(m_desktop->m_update_lock, 275);
+			std::lock_guard l(m_desktop->m_update_lock);
 			const vncDesktop::CursorSnapshot cursor = m_desktop->TakeCursorSnapshot();
 			const bool cursormoved = cursor.pos.x != oldcursorpos.x || cursor.pos.y != oldcursorpos.y;
 			if (cursormoved) {
@@ -676,7 +673,6 @@ vncDesktopThread::run_undetached(void *arg)
 	LayeredWindows::CloseBlackWindow();
 	g_DesktopThread_running=false;
 	m_desktop->Shutdown();
-	return NULL;
 }
 
 void writeLog(char *sender, char *text)

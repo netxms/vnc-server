@@ -63,7 +63,7 @@ DisableReadyPage=yes
 PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-MinVersion=10.0
+MinVersion=6.2
 OutputDir=setupfile
 OutputBaseFilename=nxvnc-{#MyAppVersion}-x64-setup
 Compression=lzma2/ultra
@@ -219,6 +219,7 @@ const
   ServerOK = 0;
   ServiceDoesNotExist = 1060;
   PasswordSetupError = 10;
+  MissingRuntime = 'The Universal C Runtime is missing. On Windows 8 or 8.1, install update KB2999226 and run Setup again.';
 
 var
   RequestedPassword: String;
@@ -278,6 +279,14 @@ end;
 
 function InitializeSetup: Boolean;
 begin
+  Result := FileExists(ExpandConstant('{sys}\ucrtbase.dll'));
+  if not Result then
+  begin
+    Log(MissingRuntime);
+    SuppressibleMsgBox(MissingRuntime, mbError, MB_OK, IDOK);
+    Exit;
+  end;
+
   RequestedPassword := ExpandConstant('{param:setpasswd|}');
   Result := IsValidPassword(RequestedPassword);
   if not Result then

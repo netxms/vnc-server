@@ -4,7 +4,8 @@
 - This UltraVNC fork ships `nxvnc.exe` (the `nxvnc` Windows service and its RFB worker) and
   `nxvnc-settings.exe` (the elevated settings app). The installer calls `nxvnc.exe` with `-setpasswd`
   and `-softwarecad` and receives an exit code. No viewer, no repeater, no HTTP/noVNC, no MS-Logon, no DSM plugins.
-- Windows 10/11 x64 only. The only build is the mingw-w64 GNU Make build (`make`), cross-compiled from
+- Windows 8 or later (x64). Windows 8 and 8.1 require the Universal C Runtime (KB2999226).
+  The only build is the mingw-w64 GNU Make build (`make`), cross-compiled from
   macOS or built in MSYS2 UCRT64. MSVC, CMake and other upstream build systems were deleted.
 - Screen capture: in-process DXGI Desktop Duplication (`DxgiSource`), with GDI polling (`GdiSource`) as the
   fallback. Both are `CaptureSource`s on the desktop thread. No mirror driver, hooks DLL or virtual display.
@@ -32,7 +33,7 @@
 ## Reporting bar
 - Report defects with a concrete trigger: a viewer action, a desktop event, a config value or a race.
 - Report README/doc drift only when it would mislead someone who builds, installs or configures the server.
-- Do not report: MSVC or 32-bit build problems, compatibility with Windows before 10, generic C++ modernisation
+- Do not report: MSVC or 32-bit build problems, compatibility with Windows before 8, generic C++ modernisation
   of upstream code that the change does not touch, missing defensive checks for states no caller reaches.
 - Bugs in old upstream code next to the change are pre-existing: say so, and do not mix them with defects the
   change adds. Known ones are in `docs/backlog/`.

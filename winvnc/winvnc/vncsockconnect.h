@@ -26,9 +26,9 @@ class vncSockConnect;
 // Includes
 #include "stdhdrs.h"
 #include "vsocket.h"
-#include <omnithread.h>
 
 class vncServer;
+class vncSockConnectThread;
 
 // The vncSockConnect class itself
 class vncSockConnect
@@ -50,7 +50,7 @@ protected:
 	UINT m_port;
 
 	// The in-coming accept thread
-	omni_thread *m_thread;
+	vncSockConnectThread *m_thread;
 };
 
 #endif // _WINVNC_VNCSOCKCONNECT

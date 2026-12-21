@@ -22,7 +22,6 @@
 
 // Custom headers
 //#include <WinAble.h>
-#include <omnithread.h>
 #include "winvnc.h"
 #include "vncserver.h"
 #include "vnckeymap.h"
@@ -422,8 +421,8 @@ vncDesktop::~vncDesktop()
 			}
 		}
 		// Join with the desktop handler thread
-		void *returnval;
-		m_thread->join(&returnval);
+		m_thread->join();
+		delete m_thread;
 		m_thread = NULL;
 	}
 
@@ -1213,13 +1212,13 @@ vncDesktop::Init(vncServer *server)
 	m_hOldcursor = NULL; //sf@2002
 
 	// Spawn a thread to handle that window's message queue
-	vncDesktopThread *thread = new vncDesktopThread;
-	if (thread == NULL) {
-		vnclog.Print(LL_INTERR, VNCLOG("failed to start hook thread\n"));
-		return ERROR_DESKTOP_NO_DESKTOPTHREAD;
+	m_thread = new vncDesktopThread;
+	const DWORD result = m_thread->Init(this, m_server);
+	if (result == ERROR_DESKTOP_NO_DESKTOPTHREAD) {
+		delete m_thread;
+		m_thread = NULL;
 	}
-	m_thread = thread;
-	return thread->Init(this, m_server);
+	return result;
 }
 
 int
@@ -1686,7 +1685,7 @@ BOOL
 vncDesktop::GetRichCursorData(BYTE *databuf, HCURSOR hcursor, int width, int height, BOOL isColorCursor)
 {
 	// Protect the memory bitmap (is it really necessary here?)
-	omni_mutex_lock l(m_update_lock, 278);
+	std::lock_guard l(m_update_lock);
 
 	// Create bitmap, select it into memory DC
 	HBITMAP membitmap = CreateCompatibleBitmap(m_hrootdc_Desktop, width, height);

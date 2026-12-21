@@ -18,14 +18,12 @@
 
 // Includes
 #include "stdhdrs.h"
-#include <omnithread.h>
 #include <string.h>
 #include <lmcons.h>
 #include "winvnc.h"
 #include "vncserver.h"
 #include "vncsockconnect.h"
 #include "vncclient.h"
-#include "vnctimedmsgbox.h"
 #include "mmsystem.h" // sf@2002
 #include "SettingsManager.h"
 #include "HostRules.h"
@@ -38,20 +36,20 @@ void* vncServer::pThis;
 
 void vncServer::ServerUpdateTracker::add_changed(const rfb::Region2D& rgn) {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_server->m_clientsLock, 5);
+	std::lock_guard l(m_server->m_clientsLock);
 	for (i = m_server->m_authClients.begin(); i != m_server->m_authClients.end(); i++) {
 		vncClient* client = m_server->GetClient(*i);
-		omni_mutex_lock ll(client->GetUpdateLock(), 6);
+		std::lock_guard ll(client->GetUpdateLock());
 		client->GetUpdateTracker().add_changed(rgn);
 	}
 }
 
 void vncServer::ServerUpdateTracker::add_cached(const rfb::Region2D& rgn) {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_server->m_clientsLock, 7);
+	std::lock_guard l(m_server->m_clientsLock);
 	for (i = m_server->m_authClients.begin(); i != m_server->m_authClients.end(); i++) {
 		vncClient* client = m_server->GetClient(*i);
-		omni_mutex_lock ll(client->GetUpdateLock(), 8);
+		std::lock_guard ll(client->GetUpdateLock());
 		client->GetUpdateTracker().add_cached(rgn);
 	}
 }
@@ -59,10 +57,10 @@ void vncServer::ServerUpdateTracker::add_cached(const rfb::Region2D& rgn) {
 void
 vncServer::ServerUpdateTracker::add_copied(const rfb::Region2D& dest, const rfb::Point& delta) {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_server->m_clientsLock, 9);
+	std::lock_guard l(m_server->m_clientsLock);
 	for (i = m_server->m_authClients.begin(); i != m_server->m_authClients.end(); i++) {
 		vncClient* client = m_server->GetClient(*i);
-		omni_mutex_lock ll(client->GetUpdateLock(), 10);
+		std::lock_guard ll(client->GetUpdateLock());
 		client->GetUpdateTracker().add_copied(dest, delta);
 	}
 }
@@ -137,8 +135,6 @@ vncServer::vncServer()
 	m_nextid = 0;
 	// Initialise the update tracker
 	m_update_tracker.init(this);
-	// Signal set when a client quits
-	m_clientquitsig = new omni_condition(&m_clientsLock);
 	m_fXRichCursor = false;
 	// sf@2003 - Autoreconnect
 	m_fAutoReconnect = false;
@@ -201,7 +197,7 @@ vncServer::ShutdownServer()
 	WaitUntilUnauthEmpty();
 
 	// Don't free the desktop until no KillClient is likely to free it
-	{	omni_mutex_lock l(m_desktopLock, 12);
+	{	std::lock_guard l(m_desktopLock);
 	if (m_desktop != NULL) {
 		delete m_desktop;
 		m_desktop = NULL;
@@ -219,14 +215,8 @@ vncServer::ShutdownServer()
 		m_name = NULL;
 	}
 
-	if (m_clientquitsig != NULL)
-	{
-		delete m_clientquitsig;
-		m_clientquitsig = NULL;
-	}
-
 	// Free the host blacklist
-	omni_mutex_lock l(m_clientsLockBlackList, 611);
+	std::lock_guard l(m_clientsLockBlackList);
 	while (m_blacklist) {
 		vncServer::BlacklistEntry* current = m_blacklist;
 		m_blacklist = m_blacklist->_next;
@@ -261,7 +251,7 @@ vncClientId vncServer::AddClient(VSocket* socket, BOOL auth, BOOL shared, int ca
 {
 	vnclog.Print(LL_STATE, VNCLOG("AddClient() started\n"));
 	vncClient* client;
-	omni_mutex_lock l(m_clientsLock, 13);
+	std::lock_guard l(m_clientsLock);
 	vncClientId clientid = m_nextid;
 	do {
 		clientid = (clientid + 1) % MAX_CLIENTS;
@@ -362,8 +352,8 @@ vncServer::Authenticated(vncClientId clientid)
 {
 	vncClientList::iterator i;
 	BOOL authok = TRUE;
-	omni_mutex_lock l1(m_desktopLock, 14);
-	omni_mutex_lock l2(m_clientsLock, 15);
+	std::lock_guard l1(m_desktopLock);
+	std::lock_guard l2(m_clientsLock);
 	vncClient* client = NULL;
 
 	// Search the unauthenticated client list
@@ -426,7 +416,7 @@ vncServer::KillClient(vncClientId clientid)
 {
 	vncClientList::iterator i;
 	BOOL done = FALSE;
-	omni_mutex_lock l(m_clientsLock, 16);
+	std::lock_guard l(m_clientsLock);
 	// Find the client in one of the two lists
 	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
 		// Is this the right client?
@@ -465,7 +455,7 @@ vncServer::KillClient(vncClientId clientid)
 void vncServer::KillClient(LPSTR szClientName)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 17);
+	std::lock_guard l(m_clientsLock);
 	vncClient* pClient = NULL;
 
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
@@ -490,7 +480,7 @@ void
 vncServer::KillAuthClients()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 21);
+	std::lock_guard l(m_clientsLock);
 	// Tell all the authorised clients to die!
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		vnclog.Print(LL_INTINFO, VNCLOG("killing auth client\n"));
@@ -507,7 +497,7 @@ vncServer::KillAuthClients()
 void vncServer::ListAuthClients(HWND hListBox)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 22);
+	std::lock_guard l(m_clientsLock);
 	SendMessage(hListBox, LB_RESETCONTENT, 0, 0);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++)
 	{
@@ -530,7 +520,7 @@ void vncServer::ListAuthClients(HWND hListBox)
 void vncServer::ListUnauthClients(HWND hListBox)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 23);
+	std::lock_guard l(m_clientsLock);
 
 	SendMessage(hListBox, LB_RESETCONTENT, 0, 0);
 	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
@@ -558,7 +548,7 @@ bool vncServer::IsThereASlowClient()
 {
 	vncClientList::iterator i;
 	bool fFound = false;
-	omni_mutex_lock l(m_clientsLock, 24);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->IsSlowEncoding()) {
 			if (GetTimeFunction() - GetClient(*i)->GetConnectTime() > 10000) {
@@ -577,7 +567,7 @@ bool vncServer::IsThereASlowClient()
 bool vncServer::IsThereAUltraEncodingClient()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 25);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->IsUltraEncoding()) {
 			return true;
@@ -589,7 +579,7 @@ bool vncServer::IsThereAUltraEncodingClient()
 bool vncServer::IsThereAUltra2EncodingClient()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 25);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->IsUltra2Encoding()) {
 			return true;
@@ -601,7 +591,7 @@ bool vncServer::IsThereAUltra2EncodingClient()
 bool vncServer::IsEncoderSet()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 25);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->IsEncoderSet()) {
 			return true;
@@ -614,7 +604,7 @@ void
 vncServer::KillUnauthClients()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 27);
+	std::lock_guard l(m_clientsLock);
 	// Tell all the authorised clients to die!
 	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
 		vnclog.Print(LL_INTINFO, VNCLOG("killing unauth client\n"));
@@ -640,7 +630,7 @@ BOOL
 vncServer::UpdateWanted()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 29);
+	std::lock_guard l(m_clientsLock);
 	// Iterate over the authorised clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->UpdateWanted())
@@ -652,23 +642,15 @@ vncServer::UpdateWanted()
 void
 vncServer::WaitUntilAuthEmpty()
 {
-	omni_mutex_lock l(m_clientsLock, 32);
-	// Wait for all the clients to exit
-	while (!m_authClients.empty()) {
-		// Wait for a client to quit
-		m_clientquitsig->wait();
-	}
+	std::unique_lock l(m_clientsLock);
+	m_clientquitsig.wait(l, [this] { return m_authClients.empty(); });
 }
 
 void
 vncServer::WaitUntilUnauthEmpty()
 {
-	omni_mutex_lock l(m_clientsLock, 33);
-	// Wait for all the clients to exit
-	while (!m_unauthClients.empty()) {
-		// Wait for a client to quit
-		m_clientquitsig->wait();
-	}
+	std::unique_lock l(m_clientsLock);
+	m_clientquitsig.wait(l, [this] { return m_unauthClients.empty(); });
 }
 
 // Client info retrieval/setup
@@ -684,7 +666,7 @@ vncClientList
 vncServer::ClientList()
 {
 	vncClientList clients;
-	omni_mutex_lock l(m_clientsLock, 34);
+	std::lock_guard l(m_clientsLock);
 	clients = m_authClients;
 	return clients;
 }
@@ -692,7 +674,7 @@ vncServer::ClientList()
 void
 vncServer::SetCapability(vncClientId clientid, int capability)
 {
-	omni_mutex_lock l(m_clientsLock, 35);
+	std::lock_guard l(m_clientsLock);
 	vncClient* client = GetClient(clientid);
 	if (client != NULL)
 		client->SetCapability(capability);
@@ -701,7 +683,7 @@ vncServer::SetCapability(vncClientId clientid, int capability)
 int
 vncServer::GetCapability(vncClientId clientid)
 {
-	omni_mutex_lock l(m_clientsLock, 38);
+	std::lock_guard l(m_clientsLock);
 	vncClient* client = GetClient(clientid);
 	if (client != NULL)
 		return client->GetCapability();
@@ -711,7 +693,7 @@ vncServer::GetCapability(vncClientId clientid)
 const char*
 vncServer::GetClientNameName(vncClientId clientid)
 {
-	omni_mutex_lock l(m_clientsLock, 39);
+	std::lock_guard l(m_clientsLock);
 	vncClient* client = GetClient(clientid);
 	if (client != NULL)
 		return client->GetClientNameName();
@@ -725,9 +707,9 @@ vncServer::RemoveClient(vncClientId clientid)
 	vncClientList::iterator i;
 	BOOL done = FALSE;
 	//	vnclog.Print(LL_INTINFO, VNCLOG("Lock1\n"));
-	omni_mutex_lock l1(m_desktopLock, 40);
+	std::lock_guard l1(m_desktopLock);
 	//	vnclog.Print(LL_INTINFO, VNCLOG("Lock3\n"));
-	{	omni_mutex_lock l2(m_clientsLock, 41);
+	{	std::lock_guard l2(m_clientsLock);
 
 	// Find the client in one of the two lists
 	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
@@ -757,7 +739,7 @@ vncServer::RemoveClient(vncClientId clientid)
 	}
 
 	// Signal that a client has quit
-	m_clientquitsig->signal();
+	m_clientquitsig.notify_all();
 	} // Unlock the clientLock
 
 	// Are there any authorised clients connected?
@@ -800,7 +782,7 @@ vncServer::RemoveClient(vncClientId clientid)
 BOOL
 vncServer::AddNotify(HWND hwnd)
 {
-	omni_mutex_lock l(m_clientsLock_notifyList, 44);
+	std::lock_guard l(m_clientsLock_notifyList);
 	// Add the window handle to the list
 	m_notifyList.push_front(hwnd);
 	return TRUE;
@@ -809,7 +791,7 @@ vncServer::AddNotify(HWND hwnd)
 BOOL
 vncServer::RemNotify(HWND hwnd)
 {
-	omni_mutex_lock l(m_clientsLock_notifyList, 45);
+	std::lock_guard l(m_clientsLock_notifyList);
 	// Remove the window handle from the list
 	vncNotifyList::iterator i;
 	for (i = m_notifyList.begin(); i != m_notifyList.end(); i++) {
@@ -826,7 +808,7 @@ vncServer::RemNotify(HWND hwnd)
 void
 vncServer::DoNotify(UINT message, WPARAM wparam, LPARAM lparam)
 {
-	omni_mutex_lock l(m_clientsLock_notifyList, 46);
+	std::lock_guard l(m_clientsLock_notifyList);
 	// Send the given message to all the notification windows
 	vncNotifyList::iterator i;
 	for (i = m_notifyList.begin(); i != m_notifyList.end(); i++) {
@@ -838,7 +820,7 @@ void
 vncServer::UpdateMouse()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 47);
+	std::lock_guard l(m_clientsLock);
 	// Post this mouse update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
@@ -856,7 +838,7 @@ vncServer::UpdateClipTextEx(HWND hwndOwner, vncClient* excludeClient)
 	bool extendedLoaded = extendedData.Load(hwndOwner, true);
 	if (loaded || extendedLoaded) {
 		vncClientList::iterator i;
-		omni_mutex_lock l(m_clientsLock, 48);
+		std::lock_guard l(m_clientsLock);
 		// Post this update to all the connected clients
 		for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 			// Post the update
@@ -877,7 +859,7 @@ void
 vncServer::UpdateCursorShape()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 49);
+	std::lock_guard l(m_clientsLock);
 	// Post this update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
@@ -886,14 +868,14 @@ vncServer::UpdateCursorShape()
 }
 
 void
-vncServer::UpdatePalette(bool lock)
+vncServer::UpdatePalette()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 50);
+	std::lock_guard l(m_clientsLock);
 	// Post this update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
-		GetClient(*i)->UpdatePalette(lock);
+		GetClient(*i)->UpdatePalette();
 	}
 }
 
@@ -901,7 +883,7 @@ void
 vncServer::UpdateLocalFormat(bool lock)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 51);
+	std::lock_guard l(m_clientsLock);
 	// Post this update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
@@ -913,7 +895,7 @@ void
 vncServer::UpdateLocalClipText(LPSTR text)
 {
 	//	vnclog.Print(LL_INTINFO, VNCLOG("Lock5\n"));
-	omni_mutex_lock l(m_desktopLock, 52);
+	std::lock_guard l(m_desktopLock);
 	if (m_desktop != NULL)
 		m_desktop->SetClipText(text);
 }
@@ -925,7 +907,7 @@ vncServer::UpdateLocalClipTextEx(ExtendedClipboardDataMessage& extendedClipboard
 	ClipboardData data;
 	bool restored;
 	{
-		omni_mutex_lock l(m_desktopLock, 53);
+		std::lock_guard l(m_desktopLock);
 		restored = m_desktop != NULL && m_desktop->SetClipTextEx(extendedClipboardDataMessage, data);
 	}
 	if (restored) {
@@ -965,7 +947,7 @@ vncServer::EnableRemoteInputs(BOOL enable)
 {
 	settings->setEnableRemoteInputs(enable);
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 54);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->EnableKeyboard(settings->getEnableRemoteInputs());
 		GetClient(*i)->EnablePointer(settings->getEnableRemoteInputs());
@@ -978,7 +960,7 @@ vncServer::EnableJapInput(BOOL enable)
 {
 	settings->setEnableJapInput(enable);
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 55);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->EnableJap(settings->getEnableJapInput() ? true : false);
 	}
@@ -990,7 +972,7 @@ vncServer::ForceCursorShape(BOOL enable)
 {
 	settings->setForceCursorShape(enable);
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 55);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->ForceCursorShape(settings->getForceCursorShape() ? true : false);
 	}
@@ -1001,7 +983,7 @@ vncServer::EnableUnicodeInput(BOOL enable)
 {
 	settings->setEnableUnicodeInput(enable);
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 55);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->EnableUnicode(settings->getEnableUnicodeInput() ? true : false);
 	}
@@ -1128,7 +1110,7 @@ vncServer::GetScreenInfo(int& width, int& height, int& depth)
 {
 	rfbServerInitMsg scrinfo;
 	//	vnclog.Print(LL_INTINFO, VNCLOG("Lock6\n"));
-	omni_mutex_lock l(m_desktopLock, 56);
+	std::lock_guard l(m_desktopLock);
 
 	//vnclog.Print(LL_INTINFO, VNCLOG("GetScreenInfo called\n"));
 
@@ -1207,7 +1189,7 @@ vncServer::GetScreenInfo(int& width, int& height, int& depth)
 }
 
 void vncServer::SetAuthHosts(const char* hostlist) {
-	omni_mutex_lock l(m_clientsLock, 57);
+	std::lock_guard l(m_clientsLock);
 
 	if (hostlist == 0) {
 		vnclog.Print(LL_INTINFO, VNCLOG("authhosts cleared\n"));
@@ -1219,13 +1201,13 @@ void vncServer::SetAuthHosts(const char* hostlist) {
 }
 
 char* vncServer::AuthHosts() {
-	omni_mutex_lock l(m_clientsLock, 58);
+	std::lock_guard l(m_clientsLock);
 	return _strdup(settings->getAuthhosts());
 }
 
 vncServer::AcceptQueryReject
 vncServer::VerifyHost(const char* hostname) {
-	omni_mutex_lock l(m_clientsLockBlackList, 59);
+	std::lock_guard l(m_clientsLockBlackList);
 
 	// Has a hostname been specified?
 	if (hostname == 0) {
@@ -1293,7 +1275,7 @@ vncServer::VerifyHost(const char* hostname) {
 
 void
 vncServer::AddAuthHostsBlacklist(const char* machine) {
-	omni_mutex_lock l(m_clientsLockBlackList, 60);
+	std::lock_guard l(m_clientsLockBlackList);
 	// -=- Is the specified host blacklisted?
 	vncServer::BlacklistEntry* current = m_blacklist;
 	// Get the current time as a 64-bit value
@@ -1336,7 +1318,7 @@ vncServer::AddAuthHostsBlacklist(const char* machine) {
 
 void
 vncServer::RemAuthHostsBlacklist(const char* machine) {
-	omni_mutex_lock l(m_clientsLockBlackList, 61);
+	std::lock_guard l(m_clientsLockBlackList);
 	// -=- Is the specified host blacklisted?
 	vncServer::BlacklistEntry* current = m_blacklist;
 	vncServer::BlacklistEntry* previous = 0;
@@ -1363,7 +1345,7 @@ void
 vncServer::SetNewSWSize(long w, long h, BOOL desktop)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 62);
+	std::lock_guard l(m_clientsLock);
 	// Post this screen size update to the connected clients that support it
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		vncClient* client = GetClient(*i);
@@ -1382,7 +1364,7 @@ void
 vncServer::SetBufferOffset(int x, int y)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 64);
+	std::lock_guard l(m_clientsLock);
 	// Post this screen size update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
@@ -1394,7 +1376,7 @@ void
 vncServer::InitialUpdate(bool value)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 65);
+	std::lock_guard l(m_clientsLock);
 	// Post this screen size update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		// Post the update
@@ -1406,7 +1388,7 @@ void
 vncServer::SetScreenOffset(int x, int y, bool single_display)
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 66);
+	std::lock_guard l(m_clientsLock);
 	// Post this screen size update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++)
 	{
@@ -1421,7 +1403,7 @@ vncServer::SetScreenOffset(int x, int y, bool single_display)
 void vncServer::DisableCacheForAllClients()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 67);
+	std::lock_guard l(m_clientsLock);
 
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->EnableCache(FALSE);
@@ -1431,7 +1413,7 @@ void vncServer::DisableCacheForAllClients()
 void
 vncServer::Clear_Update_Tracker() {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 68);
+	std::lock_guard l(m_clientsLock);
 	// Post this update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->Clear_Update_Tracker();
@@ -1440,7 +1422,7 @@ vncServer::Clear_Update_Tracker() {
 
 void vncServer::RefreshLocalInputBlock()
 {
-	omni_mutex_lock lock(m_desktopLock, 52);
+	std::lock_guard lock(m_desktopLock);
 	if (m_desktop)
 		m_desktop->RefreshLocalInputBlock();
 }
@@ -1471,7 +1453,7 @@ vncServer::All_clients_initialalized() {
 BOOL
 vncServer::AnyClientSupportsResize() {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 69);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->SupportsNewFBSize())
 			return TRUE;
@@ -1482,7 +1464,7 @@ vncServer::AnyClientSupportsResize() {
 void
 vncServer::initialCapture_done() {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 151);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		GetClient(*i)->InitialCaptureDone();
 	}
@@ -1490,8 +1472,8 @@ vncServer::initialCapture_done() {
 
 void
 vncServer::TriggerUpdate() {
-	omni_mutex_lock l1(m_desktopLock, 150);
-	omni_mutex_lock l(m_clientsLock, 150);
+	std::lock_guard l1(m_desktopLock);
+	std::lock_guard l(m_clientsLock);
 	vncClientList::iterator i;
 	// Post this update to all the connected clients
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
@@ -1503,7 +1485,7 @@ void
 vncServer::SetHasMouse()
 {
 	vncClientList::iterator i;
-	omni_mutex_lock l(m_clientsLock, 99);
+	std::lock_guard l(m_clientsLock);
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
 		if (GetClient(*i)->ask_mouse == true) {
 			GetClient(*i)->SetHasMouse(true);
@@ -1592,7 +1574,7 @@ void vncServer::actualRetryThread()
 
 void vncServer::NotifyClients_InputStateChange()
 {
-	omni_mutex_lock l(m_clientsLock, 42);
+	std::lock_guard l(m_clientsLock);
 	vncClient* client = NULL;
 	vncClientList::iterator i;
 	for (i = m_unauthClients.begin(); i != m_unauthClients.end(); i++) {
@@ -1612,7 +1594,7 @@ void vncServer::NotifyClients_InputStateChange()
 
 void vncServer::StopReconnectAll()
 {
-	omni_mutex_lock l(m_clientsLock, 43);
+	std::lock_guard l(m_clientsLock);
 	vncClient* client = NULL;
 	vncClientList::iterator i;
 	for (i = m_authClients.begin(); i != m_authClients.end(); i++) {
@@ -1638,7 +1620,7 @@ char* vncServer::getInfoMsg()
 
 short vncServer::getOldestViewer()
 {
-	omni_mutex_lock l(m_clientsLock, 43);
+	std::lock_guard l(m_clientsLock);
 	short clientId = 0;
 	DWORD timing = 0;
 	vncClientList::iterator i;

@@ -11,11 +11,11 @@
 //
 
 
-#ifndef WINVER                  // Specifies that the minimum required platform is Windows 7.
+#ifndef WINVER                  // Specifies that the minimum required platform is Windows 8.
 #define WINVER 0x0602           // Change this to the appropriate value to target other versions of Windows.
 #endif
 
-#ifndef _WIN32_WINNT            // Specifies that the minimum required platform is Windows 7.
+#ifndef _WIN32_WINNT            // Specifies that the minimum required platform is Windows 8.
 #define _WIN32_WINNT 0x0602     // Change this to the appropriate value to target other versions of Windows.
 #endif     
 

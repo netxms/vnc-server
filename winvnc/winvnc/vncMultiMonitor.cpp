@@ -15,7 +15,6 @@
 
 // Custom headers
 //#include <WinAble.h>
-#include <omnithread.h>
 #include "winvnc.h"
 #include "vncserver.h"
 #include "vnckeymap.h"

@@ -34,6 +34,7 @@ typedef SHORT vncClientId;
 #include <algorithm>
 #include <atomic>
 #include <mutex>
+#include <condition_variable>
 #include "common/win32_helpers.h"
 
 typedef std::list<vncClientId> vncClientList;
@@ -41,7 +42,8 @@ typedef std::list<vncClientId> vncClientList;
 // Includes
 #include "stdhdrs.h"
 #include "vsocket.h"
-#include <omnithread.h>
+#include <thread>
+#include <system_error>
 
 // Custom
 #include "vncdesktop.h"
@@ -62,6 +64,7 @@ typedef UINT (WINAPI *pSendinput)(UINT,LPINPUT,INT);
 #define MOUSEEVENTF_VIRTUALDESK	  0x4000
 
 class vncClientUpdateThread;
+class vncClientThread;
 
 struct MyTouchINfo
 {
@@ -80,9 +83,10 @@ typedef BOOL(WINAPI* PtrInitializeTouchInjection)(UINT32, DWORD);
 
 using namespace rfb;
 
-class vncClientUpdateThread : public omni_thread
+class vncClientUpdateThread
 {
 public:
+	~vncClientUpdateThread();
 
 	// Init
 	BOOL Init(vncClient* client);
@@ -96,19 +100,16 @@ public:
 	// Disable/enable updates
 	void EnableUpdates(BOOL enable);
 
-	void get_time_now(unsigned long* abs_sec, unsigned long* abs_nsec);
+	void join() { m_thread.join(); }
 
 	// The main thread function
-	virtual void* run_undetached(void* arg);
-
-protected:
-	virtual ~vncClientUpdateThread();
+	void run();
 
 	// Fields
 protected:
+	std::thread m_thread;
 	vncClient* m_client;
-	omni_condition* m_signal;
-	omni_condition* m_sync_sig;
+	std::condition_variable_any m_signal;
 	BOOL m_active;
 	BOOL m_enable;
 	bool first_run;
@@ -138,21 +139,20 @@ public:
 	bool	NotifyUpdate(rfbFramebufferUpdateRequestMsg fur);
 
 	// Update handling functions
-	// These all lock the UpdateLock themselves
 	virtual void UpdateMouse();
 	//virtual void UpdateClipText(const char* text);
 	// adzm - 2010-07 - Extended clipboard
 	virtual void UpdateClipTextEx(ClipboardData& clipboardData, CARD32 overrideFlags = 0);
 	bool SupportsExtendedClipboard() const { return m_clipboard.settings.m_bSupportsEx; }
 	void AcceptClipboardData(const ClipboardData& data);
-	virtual void UpdatePalette(bool lock);
+	virtual void UpdatePalette();
 	virtual void UpdateLocalFormat(bool lock);
 	int nr_incr_rgn_empty;
 	// Is the client waiting on an update?
 	// YES IFF there is an incremental update region,
 	//     AND no changed or copied updates intersect it
 	virtual BOOL UpdateWanted() {
-		omni_mutex_lock l(GetUpdateLock(),324);
+		std::lock_guard l(GetUpdateLock());
 /*#ifdef _DEBUG
 										OutputDevMessage("%i %i %i %i",!m_incr_rgn.is_empty(),
 											m_incr_rgn.intersect(m_update_tracker.get_changed_region()).is_empty() ,
@@ -187,7 +187,7 @@ public:
 
 	// The UpdateLock
 	// This must be held for a number of routines to be successfully invoked...
-	virtual omni_mutex& GetUpdateLock() {return m_encodemgr.GetUpdateLock();};
+	virtual std::recursive_mutex& GetUpdateLock() {return m_encodemgr.GetUpdateLock();};
 
 	// Functions for setting & getting the client settings
 	virtual void EnableKeyboard(BOOL enable) 
@@ -328,14 +328,12 @@ protected:
 
 		virtual void add_changed(const rfb::Region2D &region) {
 			{
-				// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 				SimpleUpdateTracker::add_changed(region);
 				m_client->TriggerUpdateThread();
 			}
 		}
 		virtual void add_cached(const rfb::Region2D &region) {
 			{
-				// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 				SimpleUpdateTracker::add_cached(region);
 				m_client->TriggerUpdateThread();
 			}
@@ -343,37 +341,30 @@ protected:
 		
 		virtual void add_copied(const rfb::Region2D &dest, const rfb::Point &delta) {
 			{
-				// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 				SimpleUpdateTracker::add_copied(dest, delta);
 				m_client->TriggerUpdateThread();
 			}
 		}
 
 		virtual void clear() {
-			// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 			SimpleUpdateTracker::clear();
 		}
 
 		virtual void flush_update(rfb::UpdateInfo &info, const rfb::Region2D &cliprgn) {;
-			// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 			SimpleUpdateTracker::flush_update(info, cliprgn);
 		}
 		virtual void flush_update(rfb::UpdateTracker &to, const rfb::Region2D &cliprgn) {;
-			// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 			SimpleUpdateTracker::flush_update(to, cliprgn);
 		}
 
 		virtual void get_update(rfb::UpdateInfo &info) const {;
-			// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 			SimpleUpdateTracker::get_update(info);
 		}
 		virtual void get_update(rfb::UpdateTracker &to) const {
-			// RealVNC 336 change - omni_mutex_lock l(m_client->GetUpdateLock());
 			SimpleUpdateTracker::get_update(to);
 		}
 
 		virtual bool is_empty() const{
-			// RealVNC 336 change -  omni_mutex_lock l(m_client->GetUpdateLock());
 			return SimpleUpdateTracker::is_empty();
 		}
 	protected:
@@ -447,7 +438,7 @@ protected:
 	char			* m_client_name_address;
 
 	// The client thread
-	omni_thread		*m_thread_ClientThread;
+	vncClientThread	*m_thread_ClientThread;
 
 	// adzm 2009-07-05
 	char*			m_szRepeaterID;
@@ -532,9 +523,10 @@ protected:
 
 // vncClient thread class
 
-class vncClientThread : public omni_thread
+class vncClientThread
 {
 public:
+	virtual ~vncClientThread();
 
 	// Init
 	virtual BOOL Init(vncClient *client,
@@ -565,7 +557,7 @@ public:
 	virtual bool TryReconnect();
 
 	// The main thread function
-	virtual void run(void *arg);
+	virtual void run();
 	bool m_autoreconnectcounter_quit;
 
 	UINT m_AutoReconnectPort;
@@ -574,8 +566,6 @@ public:
 	bool m_deleted;
 
 protected:
-	virtual ~vncClientThread();
-
 	// Fields
 protected:
 	VSocket *m_socket;

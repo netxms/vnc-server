@@ -17,14 +17,15 @@
 #include "vncdesktop.h"
 #include "mmsystem.h"
 #include "CpuUsage.h"
+#include <thread>
+#include <system_error>
 
 extern bool g_DesktopThread_running;
 
-class vncDesktopThread : public omni_thread
+class vncDesktopThread
 {
 public:
 	vncDesktopThread() {
-		m_returnsig = NULL;
 		g_DesktopThread_running=true;
 
 		cpuUsage=0;
@@ -35,11 +36,10 @@ public:
 		//MAX_CPU_USAGE=20;
 		monitor_sleep_timer=0;
 	};
-protected:
-	~vncDesktopThread() {
-		if (m_returnsig != NULL) delete m_returnsig;
+	virtual ~vncDesktopThread() {
 		g_DesktopThread_running=false;
 	};
+	void join() { m_thread.join(); }
 private:
 	void update_app_lockout();
 	bool handle_display_change(rfb::Region2D& rgncache, rfb::SimpleUpdateTracker& clipped_updates, rfb::ClippedUpdateTracker& updates);
@@ -50,7 +50,7 @@ private:
 
 public:
 	virtual BOOL Init(vncDesktop *desktop, vncServer *server);
-	virtual void *run_undetached(void *arg);
+	virtual void run();
 	virtual void ReturnVal(DWORD result);
 	vncDesktop *m_desktop;
 	bool looping;
@@ -58,9 +58,10 @@ public:
 
 protected:
 	vncServer *m_server;
+	std::thread m_thread;
 
-	omni_mutex m_returnLock;
-	omni_condition *m_returnsig;
+	std::mutex m_returnLock;
+	std::condition_variable m_returnsig;
 	DWORD m_return;
 	BOOL m_returnset;
 	bool lastsend;

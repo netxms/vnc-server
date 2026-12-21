@@ -139,7 +139,6 @@ SERVER_SRC := \
 	common/UltraVncZ.cpp \
 	common/win32_helpers.cpp \
 	lzo/minilzo.c \
-	omnithread/nt.cpp \
 	$(addprefix rdr/, xzOutStream.cxx ZlibOutStream.cxx ZstdOutStream.cxx) \
 	$(addprefix winvnc/winvnc/, \
 		cadthread.cpp ConfigPaths.cpp CpuUsage.cpp credentials.cpp \
@@ -159,7 +158,7 @@ SERVER_SRC := \
 		vncencodezrle.cpp vncinsthandler.cpp vnckeymap.cpp \
 		vnclog.cpp vncmenu.cpp vncMultiMonitor.cpp \
 		vncOSVersion.cpp vncserver.cpp vncsockconnect.cpp \
-		vnctimedmsgbox.cpp vsocket.cpp winvnc.cpp)
+		vsocket.cpp winvnc.cpp)
 
 # Shared objects are built once and linked into both executables.
 SETTINGS_SRC := \
@@ -182,7 +181,7 @@ CLIPBOARD_TEST_O := $(call obj,tests/clipboard.cpp)
 ALL_OBJ       := $(sort $(SERVER_OBJ) $(SETTINGS_OBJ)) $(CLIPBOARD_TEST_O)
 
 DEFINES  := -DNDEBUG -D__WIN32__ -DWIN32 -D_WINDOWS -DXMD_H -D_X64 -DLZMA_API_STATIC
-INCLUDES := -I. -Iwinvnc -Iomnithread -I$(NDEPS)/include
+INCLUDES := -I. -Iwinvnc -I$(NDEPS)/include
 WARN     := -w
 CFLAGS   ?= -O2
 CXXFLAGS ?= -O2

@@ -86,7 +86,7 @@ public:
 	inline UINT GetClientBuffSize() { return m_clientbuffsize; }; // sf@2002
 	inline BOOL GetPalette(RGBQUAD* quadbuff, UINT ncolours);
 
-	inline omni_mutex& GetUpdateLock() { return m_buffer->m_desktop->GetUpdateLock(); };
+	inline std::recursive_mutex& GetUpdateLock() { return m_buffer->m_desktop->GetUpdateLock(); };
 
 	// ENCODING & TRANSLATION
 	inline UINT GetNumCodedRects(const rfb::Rect& rect);

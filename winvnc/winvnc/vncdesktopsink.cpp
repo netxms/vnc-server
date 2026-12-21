@@ -295,8 +295,7 @@ DesktopWndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 		_this->SetPalette();
 
 		// Update any palette-based clients, too
-		//set to flase to avoid deadlock
-		_this->m_server->UpdatePalette(false);
+		_this->m_server->UpdatePalette();
 		}
 		return 0;
 
@@ -330,7 +329,7 @@ DesktopWndProc(HWND hwnd, UINT iMsg, WPARAM wParam, LPARAM lParam)
 				// adzm - 2010-07 - Extended clipboard
 				{
 					// only need a window when setting clipboard data
-					omni_mutex_lock l(_this->m_update_lock,277);
+					std::lock_guard l(_this->m_update_lock);
 					_this->m_server->UpdateClipTextEx(NULL);
 				}
 			}

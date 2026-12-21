@@ -34,7 +34,6 @@
 #define MOUSEEVENTF_HWHEEL 0x01000
 #endif
 
-#include <omnithread.h>
 #include <string>
 #include <sstream>
 #include "resource.h"
@@ -109,22 +108,21 @@ vncClientUpdateThread::Init(vncClient* client)
 {
 	vnclog.Print(LL_INTINFO, VNCLOG("init update thread\n"));
 	m_client = client;
-	omni_mutex_lock l(m_client->GetUpdateLock(), 80);
-	m_signal = new omni_condition(&m_client->GetUpdateLock());
-	m_sync_sig = new omni_condition(&m_client->GetUpdateLock());
+	std::lock_guard l(m_client->GetUpdateLock());
 	m_active = TRUE;
 	m_enable = m_client->m_disable_protocol == 0;
-	if (m_signal && m_sync_sig) {
-		start_undetached();
-		return TRUE;
+	try {
+		m_thread = std::thread(&vncClientUpdateThread::run, this);
 	}
-	return FALSE;
+	catch (const std::system_error& e) {
+		vnclog.Print(LL_INTERR, VNCLOG("failed to start update thread: %s\n"), e.what());
+		return FALSE;
+	}
+	return TRUE;
 }
 
 vncClientUpdateThread::~vncClientUpdateThread()
 {
-	if (m_signal) delete m_signal;
-	if (m_sync_sig) delete m_sync_sig;
 	m_client->m_updatethread = NULL;
 }
 
@@ -134,65 +132,30 @@ vncClientUpdateThread::Trigger()
 	// ALWAYS lock client UpdateLock before calling this!
 	// Only trigger an update if protocol is enabled
 	if (m_client->m_disable_protocol == 0) {
-		m_signal->signal();
+		m_signal.notify_one();
 	}
 }
 
 void
 vncClientUpdateThread::Kill()
 {
-	omni_mutex_lock l(m_client->GetUpdateLock(), 81);
+	std::lock_guard l(m_client->GetUpdateLock());
 	m_active = FALSE;
-	m_signal->signal();
+	m_signal.notify_one();
 }
 
-void
-vncClientUpdateThread::get_time_now(unsigned long* abs_sec, unsigned long* abs_nsec)
-{
-	static int days_in_preceding_months[12]
-		= { 0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334 };
-	static int days_in_preceding_months_leap[12]
-		= { 0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335 };
-
-	SYSTEMTIME st;
-
-	GetSystemTime(&st);
-	*abs_nsec = st.wMilliseconds * 1000000;
-
-	// this formula should work until 1st March 2100
-
-	DWORD days = ((st.wYear - 1970) * 365 + (st.wYear - 1969) / 4
-		+ ((st.wYear % 4)
-			? days_in_preceding_months[st.wMonth - 1]
-			: days_in_preceding_months_leap[st.wMonth - 1])
-		+ st.wDay - 1);
-
-	*abs_sec = st.wSecond + 60 * (st.wMinute + 60 * (st.wHour + 24 * days));
-}
 void
 vncClientUpdateThread::EnableUpdates(BOOL enable)
 {
 	// ALWAYS call this with the UpdateLock held!
 	m_enable = enable;
-	m_signal->signal();
-	//unsigned long now_sec, now_nsec;
-	//get_time_now(&now_sec, &now_nsec);
-
-	// give bad results with java
-	//if (enable)
-	if (!m_sync_sig->wait(5000))
-		vnclog.Print(LL_INTINFO, VNCLOG("wait timeout\n"));
-	/*if  (m_sync_sig->timedwait(now_sec+1,0)==0)
-		{
-//			m_signal->signal();
-			vnclog.Print(LL_INTINFO, VNCLOG("thread timeout\n"));
-		} */
+	m_signal.notify_one();
 }
 
 extern bool g_DesktopThread_running;
 
-void*
-vncClientUpdateThread::run_undetached(void* arg)
+void
+vncClientUpdateThread::run()
 {
 	rfb::SimpleUpdateTracker update;
 	rfb::Region2D clipregion;
@@ -204,13 +167,11 @@ vncClientUpdateThread::run_undetached(void* arg)
 	first_run = true;
 
 	vnclog.Print(LL_INTINFO, VNCLOG("starting update thread\n"));
-	//Make sure we never can get locked by the initail m_initial_update) wait loop
-	//After 5 sec cont.
 	while (g_DesktopThread_running && m_client->cl_connected)
 	{
 		{
+			std::unique_lock l(m_client->GetUpdateLock());
 			m_client->m_incr_rgn.assign_union(clipregion);
-			omni_mutex_lock l(m_client->GetUpdateLock(), 82);
 			// We block as long as updates are disabled, or the client
 			// isn't interested in them, unless this thread is killed.
 
@@ -223,11 +184,8 @@ vncClientUpdateThread::run_undetached(void* arg)
 					!(m_client->m_clipboard.m_bNeedToProvide || m_client->m_clipboard.m_bNeedToNotify) &&
 					!m_client->m_cursor_pos_changed // nyama/marscha - PointerPos
 					))) {
-					// Issue the synchronisation signal, to tell other threads
-					// where we have got to
-					m_sync_sig->broadcast();
 					// Wait to be kicked into action
-					m_signal->wait();
+					m_signal.wait(l);
 					first_run = false;
 				}
 			}
@@ -242,19 +200,11 @@ vncClientUpdateThread::run_undetached(void* arg)
 					!m_client->m_NewSWUpdateWaiting &&
 					!m_client->m_cursor_pos_changed // nyama/marscha - PointerPos
 					))) {
-					// Issue the synchronisation signal, to tell other threads
-					// where we have got to
-					m_sync_sig->broadcast();
-					do {
-						if (!m_client->cl_connected) return 0;
-						if (m_signal->wait(UPDATE_INTERVAL * 100) == false) {
-							//do forcefull update after 4 seconds
-							m_client->TriggerUpdate();
-							m_client->TriggerUpdateThread();
-						}
-						else
-							break;
-					} while (g_DesktopThread_running);
+					if (!m_client->cl_connected) return;
+					if (m_signal.wait_for(l, std::chrono::milliseconds(UPDATE_INTERVAL * 100)) == std::cv_status::timeout
+						&& g_DesktopThread_running)
+						m_client->TriggerUpdate();
+					if (!m_client->cl_connected) return;
 				}
 			}
 			// If the thread is being killed then quit
@@ -281,7 +231,7 @@ vncClientUpdateThread::run_undetached(void* arg)
 					rsfb.desktop_h = Swap16IfLE(ScreenSize.br.y);
 					rsfb.buffer_w = Swap16IfLE(ViewerSize.br.x);
 					rsfb.buffer_h = Swap16IfLE(ViewerSize.br.y);
-					omni_mutex_lock l(m_client->GetUpdateLock(), 82);
+					std::lock_guard l(m_client->GetUpdateLock());
 					m_client->m_socket->SendExact((char*)&rsfb,
 						sz_rfbPalmVNCReSizeFrameBufferMsg);
 				}
@@ -292,7 +242,7 @@ vncClientUpdateThread::run_undetached(void* arg)
 					rsmsg.type = rfbResizeFrameBuffer;
 					rsmsg.framebufferWidth = Swap16IfLE(ViewerSize.br.x);
 					rsmsg.framebufferHeigth = Swap16IfLE(ViewerSize.br.y);
-					omni_mutex_lock l(m_client->GetUpdateLock(), 82);
+					std::lock_guard l(m_client->GetUpdateLock());
 					m_client->m_socket->SendExact((char*)&rsmsg,
 						sz_rfbResizeFrameBufferMsg);
 					m_client->m_ScaledScreen = m_client->m_encodemgr.m_buffer->GetViewerSize();
@@ -338,7 +288,7 @@ vncClientUpdateThread::run_undetached(void* arg)
 			// But ssh is back working
 			{
 				bool bShouldFlush = false;
-				omni_mutex_lock l(m_client->GetUpdateLock(), 82);
+				std::lock_guard l(m_client->GetUpdateLock());
 				// adzm - 2010-07 - Extended clipboard
 				// send any clipboard data that should be sent automatically
 				if (m_client->m_clipboard.m_bNeedToProvide) {
@@ -435,8 +385,6 @@ vncClientUpdateThread::run_undetached(void* arg)
 			}
 
 			// SEND AN UPDATE
-			// We do this without holding locks, to avoid network problems
-			// stalling the server.
 
 			// Update the client palette if necessary
 
@@ -463,11 +411,9 @@ vncClientUpdateThread::run_undetached(void* arg)
 			}
 			else
 				m_client->m_incr_rgn.assign_union(clipregion);
-		}//end omni_mutex_lock l(m_client->GetUpdateLock(),82);
-		yield();
+		}
+		std::this_thread::yield();
 	}
-
-	return 0;
 }
 
 vncClientThread::~vncClientThread()
@@ -496,9 +442,19 @@ vncClientThread::Init(vncClient* client, vncServer* server, VSocket* socket, BOO
 	strcpy_s(m_szAutoReconnectId, m_server->AutoReconnectId());
 	point_status = NULL;
 	nr_points = 0;
-	// Start the thread
-	start();
-
+	std::thread thread;
+	try {
+		thread = std::thread([this] {
+			run();
+			delete this;
+		});
+	}
+	catch (const std::system_error& e) {
+		vnclog.Print(LL_INTERR, VNCLOG("failed to start client thread: %s\n"), e.what());
+		m_client = NULL;
+		return FALSE;
+	}
+	thread.detach();
 	return TRUE;
 }
 
@@ -1452,7 +1408,7 @@ bool vncClientThread::TryReconnect()
 }
 
 void
-vncClientThread::run(void* arg)
+vncClientThread::run()
 {
 	InjectTouchInputUVNC = NULL;
 	InitializeTouchInjectionUVNC = NULL;
@@ -1559,7 +1515,7 @@ vncClientThread::run(void* arg)
 	// Modif sf@2002 - Scaling
 	if (m_server->AreThereMultipleViewers() == false)
 	{
-		omni_mutex_lock l(m_client->GetUpdateLock(), 84);
+		std::lock_guard l(m_client->GetUpdateLock());
 		m_client->m_encodemgr.m_buffer->SetScale(settings->getDefaultScale()); // v1.1.2
 	}
 	else
@@ -1646,7 +1602,7 @@ vncClientThread::run(void* arg)
 	// sf@2002 - Scaling
 	// m_client->m_update_tracker.add_changed(m_client->m_fullscreen);
 	{ // RealVNC 336
-		omni_mutex_lock l(m_client->GetUpdateLock(), 91);
+		std::lock_guard l(m_client->GetUpdateLock());
 		m_client->m_update_tracker.add_changed(m_client->m_ScaledScreen);
 	}
 
@@ -1657,9 +1613,9 @@ vncClientThread::run(void* arg)
 	OutputDebugString(szText);
 #endif
 	// Set the input thread to a high priority
-	set_priority(omni_thread::PRIORITY_HIGH);
+	if (!SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST))
+		vnclog.Print(LL_INTERR, VNCLOG("failed to raise client thread priority: %lu\n"), GetLastError());
 
-	m_client->cl_connected = TRUE;
 	if (m_client->m_encodemgr.m_buffer->m_desktop->InputBlockRequested())
 		m_client->RequestInputStateUpdate();
 	bool need_to_clear_keyboard = true;
@@ -1727,7 +1683,7 @@ vncClientThread::run(void* arg)
 
 		if (m_client->m_wants_ServerStateUpdates && m_client->m_want_update_state.exchange(false))
 		{
-			omni_mutex_lock l(m_client->GetUpdateLock(), 778);
+			std::lock_guard l(m_client->GetUpdateLock());
 			m_client->SendServerStateUpdate(rfbServerRemoteInputsState,
 				!m_client->m_encodemgr.m_buffer->m_desktop->InputBlockRequested());
 		}
@@ -2031,7 +1987,7 @@ vncClientThread::run(void* arg)
 					if (!encoding_set)
 					{
 						// No, so try the buffer to see if this encoding will work...
-						omni_mutex_lock l(m_client->GetUpdateLock(), 85);
+						std::lock_guard l(m_client->GetUpdateLock());
 						if (m_client->m_encodemgr.SetEncoding(Swap32IfLE(encoding), FALSE))
 							encoding_set = TRUE;
 					}
@@ -2040,7 +1996,7 @@ vncClientThread::run(void* arg)
 				if (!encoding_set)
 				{
 					vnclog.Print(LL_INTINFO, VNCLOG("defaulting to raw encoder\n"));
-					omni_mutex_lock l(m_client->GetUpdateLock(), 86);
+					std::lock_guard l(m_client->GetUpdateLock());
 					if (!m_client->m_encodemgr.SetEncoding(Swap32IfLE(rfbEncodingRaw), FALSE))
 					{
 						vnclog.Print(LL_INTERR, VNCLOG("failed to select raw encoder!\n"));
@@ -2088,7 +2044,7 @@ vncClientThread::run(void* arg)
 			uint8_t subType = 0;
 			uint16_t lengthMsg = 0;
 			bool bigEndian = false;
-			omni_mutex_lock ll(m_client->GetUpdateLock(), 776);
+			std::lock_guard ll(m_client->GetUpdateLock());
 			if (!m_socket->ReadExact((char*)&subType, sizeof(subType)))
 			{
 				vnclog.Print(LL_INTERR, VNCLOG("GII:Extension Reading subtype failed !\n"));
@@ -2357,7 +2313,7 @@ vncClientThread::run(void* arg)
 				}
 				rfbGIIClientDeviceCreationMsg rfbGIIClientDeviceCreation{};
 				//prepare already known data
-				omni_mutex_lock ll(m_client->GetUpdateLock(), 777);
+				std::lock_guard ll(m_client->GetUpdateLock());
 				vnclog.Print(LL_INTINFO, VNCLOG("GII: Get Subtype _rfbGIIDeviceCreation \n"));
 				rfbGIIClientDeviceCreation.header.messageType = rfbGIIMessage;
 				rfbGIIClientDeviceCreation.header.subType = subType;
@@ -2797,7 +2753,7 @@ vncClientThread::run(void* arg)
 					switch (action) {
 					case clipCaps:
 						{
-							omni_mutex_lock l(m_client->GetUpdateLock(), 82);
+							std::lock_guard l(m_client->GetUpdateLock());
 							m_client->m_clipboard.settings.HandleCapsPacket(extendedClipboardDataMessage);
 							m_client->m_clipboard.m_hasExtendedCRC = false;
 							m_client->m_clipboard.ResetTransferState();
@@ -2822,7 +2778,7 @@ vncClientThread::run(void* arg)
 						{
 							if (fViewOnly)
 								break;
-							omni_mutex_lock l(m_client->GetUpdateLock(), 82);
+							std::lock_guard l(m_client->GetUpdateLock());
 							m_client->m_clipboard.m_notifiedRemoteFormats = extendedClipboardDataMessage.GetFlags() & clipFormatMask;
 							m_client->m_clipboard.m_requestedRemoteFormats = 0;
 							CARD32 formats = m_client->m_clipboard.RequestFormats(m_client->m_clipboard.m_notifiedRemoteFormats, false);
@@ -2928,7 +2884,7 @@ vncClientThread::run(void* arg)
 			m_client->m_nScale_viewer = msg.ssc.scale;
 			m_client->m_nScale = msg.ssc.scale;
 			{
-				omni_mutex_lock l(m_client->GetUpdateLock(), 87);
+				std::lock_guard l(m_client->GetUpdateLock());
 				if (!m_client->m_encodemgr.m_buffer->SetScale(msg.ssc.scale))
 				{
 					m_client->cl_connected = FALSE;
@@ -3040,7 +2996,7 @@ vncClientThread::run(void* arg)
 				m_client->cl_connected = FALSE;
 				break;
 			}
-			omni_mutex_lock l(m_client->GetUpdateLock(), 88);
+			std::lock_guard l(m_client->GetUpdateLock());
 			if (!m_socket->SendExact((char*)&reply, sz_rfbFileTransferMsg))
 				m_client->cl_connected = FALSE;
 			break;
@@ -3083,7 +3039,8 @@ vncClientThread::run(void* arg)
 	// Finally, it's safe to kill the update thread here
 	if (m_client->m_updatethread) {
 		m_client->m_updatethread->Kill();
-		m_client->m_updatethread->join(NULL);
+		m_client->m_updatethread->join();
+		delete m_client->m_updatethread;
 	}
 	// Remove the client from the server
 	// This may result in the desktop and buffer being destroyed
@@ -3167,6 +3124,7 @@ vncClient::vncClient() : m_clipboard(ClipboardSettings::defaultServerCaps), Send
 	m_nCacheZipBufSize = 0;
 
 	m_IsLoopback = false;
+	cl_connected = true;
 	m_NewSWUpdateWaiting = false;
 	client_settings_passed = false;
 	initialCapture_done = false;
@@ -3232,7 +3190,9 @@ vncClient::~vncClient()
 	//thos give sometimes errors, hlogfile is already removed at this point
 	//vnclog.Print(LL_INTINFO, VNCLOG("cached %d \n"),totalraw);
 
-	if ((settings->getScExit() || (settings->RunningFromExternalServiceRdp())) && !fShutdownOrdered) // if fShutdownOrdered, hwnd may not be valid
+	// A client whose thread never started is deleted under the clients lock, and the
+	// ID_CLOSE handler needs that lock. It also had no session to end.
+	if (m_thread_ClientThread != NULL && (settings->getScExit() || (settings->RunningFromExternalServiceRdp())) && !fShutdownOrdered) // if fShutdownOrdered, hwnd may not be valid
 	{
 		//adzm 2009-06-20 - if we are SC, only exit if no other viewers are connected!
 		// (since multiple viewers is now allowed with the new DSM plugin)
@@ -3256,7 +3216,8 @@ vncClient::~vncClient()
 	}
 	if (m_updatethread) {
 		m_updatethread->Kill();
-		m_updatethread->join(NULL);
+		m_updatethread->join();
+		delete m_updatethread;
 	}
 
 	int counter = 0;
@@ -3305,11 +3266,12 @@ vncClient::Init(vncServer* server,
 
 	// Spawn the child thread here
 	m_thread_ClientThread = new vncClientThread;
-	if (m_thread_ClientThread == NULL)
+	if (!m_thread_ClientThread->Init(this, m_server, m_socket, auth, shared)) {
+		delete m_thread_ClientThread;
+		m_thread_ClientThread = NULL;
 		return FALSE;
-	return ((vncClientThread*)m_thread_ClientThread)->Init(this, m_server, m_socket, auth, shared);
-
-	return FALSE;
+	}
+	return TRUE;
 }
 
 void
@@ -3320,7 +3282,7 @@ vncClient::Kill(bool deleted)
 	if (m_socket != NULL)
 		m_socket->Close();
 	if (deleted)
-		((vncClientThread*)m_thread_ClientThread)->m_deleted = true;
+		m_thread_ClientThread->m_deleted = true;
 }
 
 // Client manipulation functions for use by the server
@@ -3337,6 +3299,7 @@ vncClient::SetBuffer(vncBuffer* buffer)
 bool
 vncClient::NotifyUpdate(rfbFramebufferUpdateRequestMsg fur)
 {
+	std::lock_guard l(GetUpdateLock());
 	rfb::Rect update;
 	m_ScaledScreen = m_encodemgr.m_buffer->GetViewerSize();
 	rfb::Region2D update_rgn;
@@ -3394,16 +3357,12 @@ vncClient::TriggerUpdateThread()
 	// ALWAYS lock the client UpdateLock before calling this!
 	// RealVNC 336
 	// Check that this client has an update thread
-	// The update thread never dissappears, and this is the only
-	// thread allowed to create it, so this can be done without locking.
 
 	if (!m_updatethread)
 	{
-		if (m_server->AreThereMultipleViewers())
-			cl_connected = TRUE;
 		m_updatethread = new vncClientUpdateThread;
-		if (!m_updatethread ||
-			!m_updatethread->Init(this)) {
+		if (!m_updatethread->Init(this)) {
+			delete m_updatethread;
 			Kill();
 		}
 	}
@@ -3432,7 +3391,7 @@ vncClient::UpdateMouse()
 	}
 
 	if (!m_mousemoved && !m_cursor_update_sent) {
-		omni_mutex_lock l(GetUpdateLock(), 93);
+		std::lock_guard l(GetUpdateLock());
 		m_mousemoved = TRUE;
 	}
 	// nyama/marscha - PointerPos
@@ -3448,7 +3407,7 @@ vncClient::UpdateMouse()
 		if (cursorPos.x != m_cursor_pos.x || cursorPos.y != m_cursor_pos.y) {
 			// This movement isn't by this client, but generated locally or by other client.
 			// Send it to this client.
-			omni_mutex_lock l(GetUpdateLock(), 94);
+			std::lock_guard l(GetUpdateLock());
 			m_cursor_pos.x = cursorPos.x;
 			m_cursor_pos.y = cursorPos.y;
 			m_cursor_pos_changed = TRUE;
@@ -3463,7 +3422,6 @@ void
 vncClient::UpdateClipText(const char* text)
 {
 	//This is already locked in the vncdesktopsynk
-	//omni_mutex_lock l(GetUpdateLock());
 	if (m_clipboard_text) {
 		free(m_clipboard_text);
 		m_clipboard_text = 0;
@@ -3475,7 +3433,7 @@ vncClient::UpdateClipText(const char* text)
 
 void vncClient::AcceptClipboardData(const ClipboardData& data)
 {
-	omni_mutex_lock l(GetUpdateLock(), 95);
+	std::lock_guard l(GetUpdateLock());
 	m_clipboard.AcceptRemoteData(data);
 }
 
@@ -3486,7 +3444,7 @@ vncClient::UpdateClipTextEx(ClipboardData& clipboardData, CARD32 overrideFlags)
 	//This is already locked in the vncdesktopsynk
 	//But it's just a critical section, doesn't matter how often you lock it in the same thread
 	//as long as it is unlocked the same number of times.
-	omni_mutex_lock l(GetUpdateLock(), 95);
+	std::lock_guard l(GetUpdateLock());
 	if (m_clipboard.UpdateClipTextEx(clipboardData, overrideFlags)) {
 		TriggerUpdateThread();
 	}
@@ -3495,14 +3453,12 @@ vncClient::UpdateClipTextEx(ClipboardData& clipboardData, CARD32 overrideFlags)
 void
 vncClient::UpdateCursorShape()
 {
-	//omni_mutex_lock l(GetUpdateLock(),96);
 	TriggerUpdateThread();
 }
 
 void
-vncClient::UpdatePalette(bool lock)
+vncClient::UpdatePalette()
 {
-	if (lock) omni_mutex_lock l(GetUpdateLock(), 97);
 	m_palettechanged = TRUE;
 }
 
@@ -3554,7 +3510,7 @@ vncClient::DisableProtocol()
 {
 	BOOL disable = FALSE;
 	{
-		omni_mutex_lock l(GetUpdateLock(), 98);
+		std::lock_guard l(GetUpdateLock());
 		if (m_disable_protocol == 0)
 			disable = TRUE;
 		m_disable_protocol++;
@@ -3567,7 +3523,7 @@ void
 vncClient::EnableProtocol()
 {
 	{
-		omni_mutex_lock l(GetUpdateLock(), 99);
+		std::lock_guard l(GetUpdateLock());
 		if (m_disable_protocol == 0) {
 			vnclog.Print(LL_INTERR, VNCLOG("protocol enabled too many times!\n"));
 			m_socket->Close();
@@ -3734,7 +3690,7 @@ vncClient::SendUpdate(rfb::SimpleUpdateTracker& update)
 
 	//	Sendtimer.start();
 
-	omni_mutex_lock l(GetUpdateLock(), 100);
+	std::lock_guard l(GetUpdateLock());
 	// Otherwise, send <number of rectangles> header
 	rfbFramebufferUpdateMsg header{};
 	header.nRects = Swap16IfLE(updates);
@@ -4010,7 +3966,7 @@ vncClient::InitialUpdate(bool value)
 void
 vncClient::InitialCaptureDone()
 {
-	omni_mutex_lock l(GetUpdateLock(), 105);
+	std::lock_guard l(GetUpdateLock());
 	if (initialCapture_done)
 		return;
 	initialCapture_done = true;
@@ -4253,6 +4209,7 @@ void vncClient::SendServerStateUpdate(CARD32 state, CARD32 value)
 		rsmsg.state = Swap32IfLE(state);
 		rsmsg.value = Swap32IfLE(value);
 
+		std::lock_guard l(GetUpdateLock());
 		m_socket->SendExact((char*)&rsmsg, sz_rfbServerStateMsg);
 	}
 }
@@ -4263,6 +4220,7 @@ void vncClient::SendMonitorInfo()
 	memset(&mm, 0, sizeof mm);
 	mm.type = rfbMonitorInfo;
 	mm.nbr = m_encodemgr.m_buffer->m_desktop->nr_monitors;
+	std::lock_guard l(GetUpdateLock());
 	m_socket->SendExact((char*)&mm, sz_rfbMonitorMsg);
 }
 
@@ -4276,7 +4234,7 @@ void vncClient::SendKeepAlive()
 		rfbKeepAliveMsg kp;
 		memset(&kp, 0, sizeof kp);
 		kp.type = rfbKeepAlive;
-		omni_mutex_lock l(GetUpdateLock(), 255);
+		std::lock_guard l(GetUpdateLock());
 		m_socket->SendExact((char*)&kp, sz_rfbKeepAliveMsg);
 	}
 }
@@ -4293,6 +4251,7 @@ void vncClient::NotifyExtendedClipboardSupport()
 	msg.length = Swap32IfLE(-extendedDataMessage.GetDataLength());
 
 	//adzm 2010-09 - minimize packets. SendExact flushes the queue.
+	std::lock_guard l(GetUpdateLock());
 	m_socket->SendExactQueue((char*)&msg, sz_rfbServerCutTextMsg);
 	m_socket->SendExact((char*)(extendedDataMessage.GetData()), extendedDataMessage.GetDataLength());
 }

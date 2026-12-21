@@ -26,7 +26,6 @@ extern BOOL G_ipv6_allowed;
 #define _ATT_VSOCKET_DEFINED
 
 #include "vtypes.h"
-#include "omnithread.h"
 #include <winsock2.h>
 #include <windows.h>
 ////////////////////////////

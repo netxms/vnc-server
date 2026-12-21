@@ -20,6 +20,7 @@
 // the server
 
 class vncDesktop;
+class vncDesktopThread;
 
 #if !defined(_WINVNC_VNCDESKTOP)
 #define _WINVNC_VNCDESKTOP
@@ -33,7 +34,6 @@ class vncServer;
 #include "rfbUpdateTracker.h"
 #include "vncbuffer.h"
 #include "translate.h"
-#include <omnithread.h>
 #include <list>
 #include <set>
 #include "common/Clipboard.h"
@@ -134,7 +134,7 @@ public:
 	// The lock is held while data is being grabbed and copied
 	// to the back buffer, and while changes are being passed to
 	// clients
-	omni_mutex &GetUpdateLock() {return m_update_lock;};
+	std::recursive_mutex &GetUpdateLock() {return m_update_lock;};
 
 	// Screen translation, capture, info
 	void FillDisplayInfo(rfbServerInitMsg *scrInfo);
@@ -272,7 +272,7 @@ protected:
 	// DATA
 
 	// Generally useful stuff	
-	omni_thread 	*m_thread;
+	vncDesktopThread	*m_thread;
 	std::atomic<HWND> m_hwnd{nullptr};
 	//UINT			m_timerid;
 	HWND			m_hnextviewer;
@@ -286,7 +286,9 @@ protected:
 
 	// New and old bitmaps
 	HBITMAP			m_membitmap;
-	omni_mutex		m_update_lock;
+	// Recursive: the update thread re-locks it around its sends, and the desktop
+	// thread holds it when a format change reaches DisableProtocol.
+	std::recursive_mutex	m_update_lock;
 
 	rfb::Rect		m_bmrect;
 	struct _BMInfo {

@@ -14,7 +14,6 @@
 #include "stdhdrs.h"
 
 // Custom headers
-#include <omnithread.h>
 #include "winvnc.h"
 #include "vncserver.h"
 #include "rfbRegion.h"

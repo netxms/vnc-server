@@ -1,6 +1,6 @@
 # NetXMS VNC Server
 
-NetXMS VNC Server is a VNC server for Windows 10 and Windows 11 (x64). It runs as a Windows service. Connect with an RFB-compatible VNC viewer. The default RFB port is TCP 5900.
+NetXMS VNC Server is a VNC server for Windows 8 or later (x64). It runs as a Windows service. Connect with an RFB-compatible VNC viewer. The default RFB port is TCP 5900.
 
 It is an opinionated fork of [UltraVNC](https://github.com/ultravnc/UltraVNC) 1.8.3.5, made for remote access from NetXMS. Features that NetXMS does not use and dead code are removed. The defaults are safe for our use.
 
@@ -17,6 +17,8 @@ Report issues at [github.com/netxms/vnc-server](https://github.com/netxms/vnc-se
 - **MinGW build.** The server builds with MinGW-w64 only, on Windows or as a cross-build on macOS. The dependencies are linked statically.
 
 ## Install
+
+Windows 8 and 8.1 require the Universal C Runtime update (KB2999226). If the runtime is missing, Setup stops. Install the update and run Setup again.
 
 Setup installs the `nxvnc` service and the settings app in `%ProgramFiles%\NetXMS\VNC Server` and adds a Start menu shortcut for the app. Close the settings app in all Windows sessions before upgrading. Setup configures Windows to restart the service after a crash, on both new installs and upgrades. Windows waits 5 seconds after each of the first two failures and 30 seconds after each subsequent failure. The failure count resets after a day without a failure.
 
